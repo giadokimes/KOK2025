@@ -47,7 +47,7 @@ total = {'sent': 0, 'removed': 0, 'failed': 0}
 while True:
     u = base + '/send' + ('?cursor=' + cursor if cursor else '')
     req = urllib.request.Request(u, method='POST', data=json.dumps(payload).encode(),
-        headers={'Content-Type': 'application/json', 'Authorization': 'Bearer ' + secret})
+                headers={'Content-Type': 'application/json', 'Authorization': 'Bearer ' + secret, 'User-Agent': 'KOK-LawPush/1.0'})
     try:
         r = json.loads(urllib.request.urlopen(req, timeout=60).read())
     except urllib.error.HTTPError as e:
