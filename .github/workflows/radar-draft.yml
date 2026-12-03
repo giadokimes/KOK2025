@@ -1,0 +1,201 @@
+name: Nomiko Radar — Auto Draft PR
+
+on:
+  workflow_dispatch:
+    inputs:
+      issue:
+        description: 'Συγκεκριμένος αριθμός ΦΕΚ Α΄ (κενό = όλα τα pending)'
+        required: false
+  push:
+    paths:
+      - 'law-alerts.json'
+
+permissions:
+  contents: write
+  pull-requests: write
+
+concurrency:
+  group: radar-draft
+  cancel-in-progress: false
+
+jobs:
+  draft:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Install poppler
+        run: sudo apt-get update -qq && sudo apt-get install -y -qq poppler-utils
+
+      - name: Configure git
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+
+      - name: Build draft PRs
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          GITHUB_REPOSITORY: ${{ github.repository }}
+          BASE_BRANCH: ${{ github.ref_name }}
+          ONLY_ISSUE: ${{ github.event.inputs.issue }}
+        run: |
+          python3 - <<'PYEOF'
+          import json, os, re, subprocess, urllib.request, urllib.error, time
+
+          UA = {'User-Agent': 'KOK-Radar-Draft/1.0 (https://github.com/giadokimes/KOK2025)'}
+          NORM_MAP = str.maketrans({'Ά':'Α','Έ':'Ε','Ή':'Η','Ί':'Ι','Ό':'Ο','Ύ':'Υ','Ώ':'Ω','ά':'α','έ':'ε','ή':'η','ί':'ι','ό':'ο','ύ':'υ','ώ':'ω','ϊ':'ι','ϋ':'υ','ΐ':'ι','ΰ':'υ'})
+          REPO = os.environ['GITHUB_REPOSITORY']; OWNER = REPO.split('/')[0]
+          BASE = os.environ['BASE_BRANCH']; TOKEN = os.environ['GITHUB_TOKEN']
+
+          def norm(s): return re.sub(r'\s+',' ', s.translate(NORM_MAP).upper())
+          def load(p,d):
+              try:
+                  with open(p,encoding='utf-8') as f: return json.load(f)
+              except Exception: return d
+          def save(p,o):
+              os.makedirs(os.path.dirname(p) or '.', exist_ok=True)
+              with open(p,'w',encoding='utf-8') as f: json.dump(o,f,ensure_ascii=False,indent=2)
+          def git(*a): subprocess.run(['git']+list(a),check=True,capture_output=True,text=True)
+          def gh(method,path,payload=None):
+              req=urllib.request.Request('https://api.github.com'+path,method=method,
+                  data=json.dumps(payload).encode() if payload is not None else None,
+                  headers={'Authorization':'Bearer '+TOKEN,'Accept':'application/vnd.github+json',
+                           'User-Agent':'KOK-Radar-Draft','Content-Type':'application/json'})
+              return json.loads(urllib.request.urlopen(req,timeout=30).read())
+
+          def pdf_text(u):
+              try:
+                  data=urllib.request.urlopen(urllib.request.Request(u,headers=UA),timeout=60).read()
+                  open('/tmp/f.pdf','wb').write(data)
+                  r=subprocess.run(['pdftotext','-l','40','/tmp/f.pdf','-'],capture_output=True,timeout=90)
+                  return r.stdout.decode('utf-8','ignore')
+              except Exception: return ''
+
+          def detect_articles(text):
+              n=norm(text); arts=set()
+              for m in re.finditer(r'(ΤΡΟΠΟΠΟΙ|ΑΝΤΙΚΑΘΙΣΤ|ΠΡΟΣΤΙΘ|ΚΑΤΑΡΓ|ΣΥΜΠΛΗΡ|ΑΝΑΡΙΘΜ)', n):
+                  w=n[max(0,m.start()-300):m.start()+400]
+                  if ('5209' in w) or ('ΚΩΔΙΚΑΣ ΟΔΙΚΗΣ ΚΥΚΛΟΦΟΡΙΑΣ' in w) or ('ΚΟΚ' in w):
+                      for a in re.findall(r'ΑΡΘΡ[ΑΟ]\s+([0-9]+[ΑΑ]?)', w): arts.add(a)
+                      for lm in re.finditer(r'ΑΡΘΡΑ\s+([0-9ΑΑ,\sΚΑΙ]+)', w):
+                          for a in re.findall(r'([0-9]+[ΑΑ]?)', lm.group(1)): arts.add(a)
+              return sorted(arts, key=lambda x:(int(re.match(r'\d+',x).group()), x))
+
+          def parse_records():
+              try: d=open('data.js',encoding='utf-8').read()
+              except Exception: return []
+              body=d[d.index('const data = ['):] if 'const data = [' in d else d
+              recs=[]
+              for p in re.split(r'\{\s*id:\s*', body)[1:]:
+                  rid=int(re.match(r'(\d+)',p).group(1))
+                  def fld(n):
+                      m=re.search(n+r":\s*'((?:[^'\\]|\\.)*)'",p) or re.search(n+r':\s*"((?:[^"\\]|\\.)*)"',p)
+                      if m: return m.group(1)
+                      m=re.search(n+r':\s*([^,\n}]+)',p); return m.group(1).strip() if m else None
+                  recs.append({'id':rid,'article':fld('article'),'name':fld('name'),'fine':fld('fine'),'suspend':fld('suspend'),'severity':fld('severity')})
+              return recs
+
+          def base_article(a):
+              m=re.match(r'\s*(\d+[ΑΑ]?)', a or ''); return m.group(1) if m else None
+
+          def pr_exists(branch):
+              try:
+                  r=gh('GET',f'/repos/{REPO}/pulls?state=open&head={OWNER}:{branch}')
+                  return len(r)>0
+              except Exception: return False
+
+          alerts=load('law-alerts.json',{}).get('alerts',[])
+          meta=load('law-meta.json',{})
+          records=parse_records()
+          only=os.environ.get('ONLY_ISSUE') or None
+          pending=[a for a in alerts if a.get('status')=='pending-verification' and (not only or str(a.get('issue'))==only)]
+          if not pending:
+              print('Κανένα pending alert για drafting.'); raise SystemExit(0)
+
+          made=0
+          for a in pending[:3]:
+              issue=a.get('issue'); year=a.get('year'); fek=a.get('fek',f"Α' {issue}/{year}")
+              branch=f'radar/fek-{issue}-{year}'
+              if pr_exists(branch):
+                  print('Υπάρχει ήδη PR για',fek); continue
+              txt=pdf_text(a.get('url',''))
+              arts=detect_articles(txt)
+              art_set=set(arts)
+              affected=[r for r in records if base_article(r.get('article')) in art_set]
+              laws=a.get('laws') or []
+
+              git('checkout',BASE)
+              git('checkout','-b',branch)
+
+              # 1) law-meta.json — νέα εγγραφή pending (ΔΕΝ αλλάζει incorporatedThrough)
+              meta.setdefault('amendments',[])
+              if not any(x.get('fek')==fek for x in meta['amendments']):
+                  meta['amendments'].append({'law':(laws[0] if laws else 'Άγνωστος — συμπλήρωσε'),
+                      'fek':fek,'date':'','articles':arts,'status':'pending-verification',
+                      'affectsData':bool(affected),'topic':'Αυτόματο scaffold ραντάρ — ΠΡΟΣ ΕΠΑΛΗΘΕΥΣΗ'})
+              save('law-meta.json',meta)
+
+              # 2) affected-records.json — τρέχουσες τιμές για σύγκριση (ΟΧΙ νέες τιμές)
+              folder=f'radar-drafts/fek-{issue}-{year}'
+              save(folder+'/affected-records.json',{'fek':fek,'url':a.get('url'),'detectedArticles':arts,
+                  'note':'Τρέχουσες τιμές. Σύγκρινε με το ΦΕΚ και διόρθωσε in-place μόνο όσα άλλαξαν.','records':affected})
+
+              # 3) CHANGES.md — checklist + πίνακας
+              rows='\n'.join(f"| {r['id']} | {r.get('article','')} | {(r.get('name') or '')[:60]} | {r.get('fine','')} | {r.get('suspend','')} |" for r in affected) or '| — | — | καμία άμεση αντιστοίχιση | — | — |'
+              changes=f"""# Scaffold Ραντάρ — {fek}
+
+> ΑΥΤΟΜΑΤΟ DRAFT — ΟΧΙ ΕΠΑΛΗΘΕΥΜΕΝΟ. Δεν αλλάχθηκαν ποσά/κυρώσεις/IDs.
+
+- ΦΕΚ: {fek}
+- Επίσημο PDF: {a.get('url','')}
+- Πιθανοί νόμοι: {', '.join(laws) or '—'}
+- Πιθανά άρθρα ΚΟΚ που τροποποιούνται: {', '.join(arts) or 'Δεν εντοπίστηκαν αυτόματα — συμπλήρωσε'}
+
+## Τι πρέπει να κάνεις ΠΡΙΝ το Merge
+1. Άνοιξε το επίσημο PDF και επιβεβαίωσε ποια άρθρα αλλάζουν και τι ακριβώς.
+2. Για κάθε επηρεαζόμενη εγγραφή παρακάτω, σύγκρινε τρέχοντα ποσά/κυρώσεις με το νέο ΦΕΚ και διόρθωσε ΜΟΝΟ όσα άλλαξαν (in-place, χωρίς νέα πεδία/IDs).
+3. law-meta.json: status -> incorporated, incorporatedThrough -> ο νέος νόμος.
+4. data-version.json: version + changelog.
+5. Μόνο τότε Merge -> το law-push.yml στέλνει push αυτόματα.
+
+## Επηρεαζόμενες εγγραφές (τρέχουσες τιμές — προς σύγκριση)
+| id | άρθρο | παράβαση | πρόστιμο | κύρωση |
+|---|---|---|---|---|
+{rows}
+
+## Κενά επαλήθευσης (συμπλήρωσε από το ΦΕΚ)
+- Νέο πρόστιμο: ____
+- Νέα αφαίρεση άδειας: ____
+- Νέα αφαίρεση στοιχείων κυκλοφορίας: ____
+- Άλλες αλλαγές: ____
+
+_Το ραντάρ δεν αλλάζει δεδομένα. Αυτό είναι scaffold προς επαλήθευση._
+"""
+              os.makedirs(folder,exist_ok=True)
+              open(folder+'/CHANGES.md','w',encoding='utf-8').write(changes)
+
+              git('add','law-meta.json',folder)
+              git('commit','-m',f'Radar draft: {fek} — scaffold προς επαλήθευση')
+              git('push','-u','origin',branch)
+
+              body=(f'Αυτόματο scaffold για **{fek}** (πιθανή τροποποίηση ΚΟΚ).\n\n'
+                    f'- Επίσημο PDF: {a.get("url","")}\n'
+                    f'- Πιθανά άρθρα: {", ".join(arts) or "—"}\n'
+                    f'- Επηρεαζόμενες εγγραφές: **{len(affected)}**\n\n'
+                    '**Δεν αλλάχθηκαν ποσά/κυρώσεις.** Δες `CHANGES.md`, επαλήθευσε από το ΦΕΚ, συμπλήρωσε τα στοιχεία, ενημέρωσε version/law-meta και μετά Merge.\n\n'
+                    '_Label: needs-verification. Μόνο μετά το Merge στέλνεται push._')
+              try:
+                  pr=gh('POST',f'/repos/{REPO}/pulls',{'title':f'[Radar Draft] {fek} — scaffold προς επαλήθευση',
+                      'head':branch,'base':BASE,'body':body,'draft':True})
+                  try: gh('POST',f'/repos/{REPO}/issues/{pr["number"]}/labels',{'labels':['nomiko-radar','needs-verification']})
+                  except Exception: pass
+                  made+=1; print('Άνοιξε draft PR για',fek)
+              except urllib.error.HTTPError as e:
+                  print('PR error',e.code,e.read().decode()[:200])
+              git('checkout',BASE)
+              time.sleep(1)
+          print(f'Ολοκληρώθηκε: {made} νέα draft PR.')
+          PYEOF

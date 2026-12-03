@@ -1,0 +1,195 @@
+name: Nomiko Radar (weekly)
+
+on:
+  schedule:
+    - cron: '0 6 * * 1'   # Δευτέρα 06:00 UTC (08:00 Ελλάδα)
+  workflow_dispatch: {}
+  push:
+    paths:
+      - '.github/workflows/radar.yml'
+
+permissions:
+  contents: write
+  issues: write
+
+concurrency:
+  group: nomiko-radar
+  cancel-in-progress: false
+
+jobs:
+  radar:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install poppler (pdftotext)
+        run: sudo apt-get update -qq && sudo apt-get install -y -qq poppler-utils
+
+      - name: Run radar
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          GITHUB_REPOSITORY: ${{ github.repository }}
+        run: |
+          python3 - <<'PYEOF'
+          import json, os, re, time, subprocess, urllib.request, urllib.parse, urllib.error
+          import xml.etree.ElementTree as ET
+          from datetime import datetime, timezone
+
+          UA = {'User-Agent': 'KOK-Nomiko-Radar/1.0 (https://github.com/giadokimes/KOK2025)'}
+          BLOB = 'https://ia37rg02wpsa01.blob.core.windows.net/fek'
+          FEK_RE = re.compile(r"Α'\s*(\d+)\s*/\s*(\d{2})\.(\d{2})\.(\d{4})")
+          NORM_MAP = str.maketrans({'Ά':'Α','Έ':'Ε','Ή':'Η','Ί':'Ι','Ό':'Ο','Ύ':'Υ','Ώ':'Ω','Ϊ':'Ι','Ϋ':'Υ','ά':'α','έ':'ε','ή':'η','ί':'ι','ό':'ο','ύ':'υ','ώ':'ω','ϊ':'ι','ϋ':'υ','ΐ':'ι','ΰ':'υ'})
+
+          def norm(s):
+              s = s.translate(NORM_MAP).upper()
+              return re.sub(r'\s+', ' ', s)
+
+          def http(url, timeout=40):
+              return urllib.request.urlopen(urllib.request.Request(url, headers=UA), timeout=timeout).read()
+
+          def load(p, d):
+              try:
+                  with open(p, encoding='utf-8') as f: return json.load(f)
+              except Exception: return d
+
+          def save(p, o):
+              with open(p, 'w', encoding='utf-8') as f: json.dump(o, f, ensure_ascii=False, indent=2)
+
+          def fek_url(y, n): return f'{BLOB}/01/{y}/{y}01{n:05d}.pdf'
+
+          def list_fek(y):
+              url = f'{BLOB}?restype=container&comp=list&prefix=01/{y}/&maxresults=2000'
+              root = ET.fromstring(http(url))
+              out = []
+              for b in root.iter('Blob'):
+                  n = b.findtext('Name') or ''
+                  m = re.search(r'/(\d{4})01(\d{5})\.pdf$', n)
+                  if m and int(m.group(1)) == y: out.append((int(m.group(2)), fek_url(y, int(m.group(2)))))
+              return sorted(out)
+
+          def probe_fek(y, start, cap=80):
+              out, miss, n = [], 0, start + 1
+              while len(out) < cap and miss < 6:
+                  u = fek_url(y, n)
+                  try:
+                      req = urllib.request.Request(u, headers=UA, method='HEAD')
+                      with urllib.request.urlopen(req, timeout=25) as r:
+                          if r.status == 200: out.append((n, u)); miss = 0
+                          else: miss += 1
+                  except urllib.error.HTTPError as e:
+                      miss += 1 if e.code == 404 else 0
+                  except Exception: pass
+                  n += 1; time.sleep(0.35)
+              return out
+
+          def pdf_text(u):
+              try:
+                  data = http(u, timeout=60)
+                  if len(data) > 20_000_000: return ''
+                  open('/tmp/f.pdf', 'wb').write(data)
+                  r = subprocess.run(['pdftotext', '-l', '40', '/tmp/f.pdf', '-'], capture_output=True, timeout=90)
+                  return r.stdout.decode('utf-8', 'ignore')
+              except Exception: return ''
+
+          def match(t):
+              n = norm(t); hits = []
+              if re.search(r'5209\s*/\s*2025', n): hits.append('5209/2025')
+              if 'ΚΩΔΙΚΑΣ ΟΔΙΚΗΣ ΚΥΚΛΟΦΟΡΙΑΣ' in n: hits.append('Κώδικας Οδικής Κυκλοφορίας')
+              return hits, n
+
+          def laws(n):
+              return sorted(set(re.findall(r'(\d{4}\s*/\s*20\d{2})', n)))
+
+          def gh(method, path, payload=None):
+              req = urllib.request.Request('https://api.github.com' + path, method=method,
+                  data=json.dumps(payload).encode() if payload is not None else None,
+                  headers={'Authorization': 'Bearer ' + os.environ['GITHUB_TOKEN'],
+                           'Accept': 'application/vnd.github+json', 'User-Agent': 'KOK-Radar',
+                           'Content-Type': 'application/json'})
+              return urllib.request.urlopen(req, timeout=30)
+
+          def issue(title, body):
+              try:
+                  q = urllib.parse.quote(f'repo:{os.environ["GITHUB_REPOSITORY"]} is:issue in:title "{title}"')
+                  if json.loads(gh('GET', '/search/issues?q=' + q).read()).get('total_count', 0) > 0: return
+              except Exception: pass
+              try: gh('POST', f'/repos/{os.environ["GITHUB_REPOSITORY"]}/issues', {'title': title, 'body': body, 'labels': ['nomiko-radar']})
+              except Exception as e: print('issue error', e)
+
+          def now(): return datetime.now(timezone.utc).strftime('%Y-%m-%dT%H:%M:%SZ')
+
+          def main():
+              meta = load('law-meta.json', {})
+              alerts = load('law-alerts.json', {'schema': 1, 'alerts': []})
+              alerts.setdefault('alerts', [])
+              known = {meta.get('base', {}).get('law', '5209/2025')} | {a.get('law') for a in meta.get('amendments', [])}
+              feks = []
+              for a in meta.get('amendments', []):
+                  m = FEK_RE.search(a.get('fek', ''))
+                  if m: feks.append((int(m.group(1)), int(m.group(4)), m.group(0)))
+              if not feks:
+                  alerts['lastError'] = 'Δεν βρέθηκε έγκυρο ΦΕΚ στο law-meta.json'; alerts['lastCheck'] = now(); save('law-alerts.json', alerts); return
+              target_year = max(feks, key=lambda x: (x[1], x[0]))[1]
+              max_known = max([n for n, y, _ in feks if y == target_year] or [0])
+              prev = alerts.get('checkedThrough') or {}
+              start = prev.get('issue', max_known) if prev.get('year') == target_year else max_known
+              err = None; cands = []
+              try:
+                  cands = list_fek(target_year)
+              except Exception as e:
+                  err = f'Azure list unavailable ({e}); fallback probe'
+                  try: cands = probe_fek(target_year, start)
+                  except Exception as e2: err = f'Αποτυχία πηγής ΦΕΚ: {e2}'
+              new = sorted({n: u for n, u in cands if n > start}.items())[:80]
+              if err and not new:
+                  alerts['lastCheck'] = now(); alerts['lastError'] = err
+                  issue('[Ραντάρ] Σφάλμα εβδομαδιαίου ελέγχου', f'Ο αυτόματος έλεγχος δεν ολοκληρώθηκε.\n\n`{err}`\n\nΔεν ενημερώθηκε η κατάσταση «ελέγχθηκε έως». Δοκίμασε manual run ή έλεγξε την πηγή ΦΕΚ.')
+                  save('law-alerts.json', alerts); print('RADAR ERROR', err); return
+              found = 0
+              for n, u in new:
+                  txt = pdf_text(u); hits, nrm = match(txt)
+                  if hits:
+                      ls = [l.replace(' ', '') for l in laws(nrm) if l.replace(' ', '') not in known]
+                      snips = []
+                      for kw in ['5209', 'ΚΩΔΙΚΑΣ ΟΔΙΚΗΣ ΚΥΚΛΟΦΟΡΙΑΣ']:
+                          i = nrm.find(kw)
+                          if i >= 0: snips.append(nrm[max(0, i-120):i+180].strip())
+                      date = next((f for nn, yy, f in feks if False), '')
+                      m = re.search(r'/(\d{4})01(\d{5})\.pdf$', u)
+                      alert = {'fek': f"Α' {n}/{target_year}", 'issue': n, 'year': target_year, 'url': u,
+                               'laws': ls, 'keywords': hits, 'snippets': snips[:2], 'status': 'pending-verification', 'detectedAt': now()}
+                      if not any(a.get('issue') == n and a.get('year') == target_year for a in alerts['alerts']):
+                          alerts['alerts'].append(alert); found += 1
+                          body = ('Το ραντάρ εντόπισε νέο ΦΕΚ που πιθανώς τροποποιεί τον ΚΟΚ (ν. 5209/2025).\n\n'
+                                  f'- **ΦΕΚ:** Α΄ {n}/{target_year}\n- **Πιθανοί νόμοι:** {", ".join(ls) or "—"}\n'
+                                  f'- **Λέξεις-κλειδιά:** {", ".join(hits)}\n- **Επίσημο PDF:** {u}\n\n'
+                                  '**Αποσπάσματα:**\n' + '\n'.join('> ' + s for s in snips[:2]) +
+                                  '\n\n## Checklist επαλήθευσης (πριν αλλάξει οτιδήποτε)\n'
+                                  '- [ ] Άνοιγμα επίσημου PDF και εντοπισμός άρθρων που τροποποιούν τον ν. 5209/2025\n'
+                                  '- [ ] Διασταύρωση με κωδικοποιημένο κείμενο\n'
+                                  '- [ ] Επιβεβαίωση ποσών/κυρώσεων που επηρεάζουν τα δεδομένα\n'
+                                  '- [ ] Ενημέρωση law-meta.json (status: incorporated) και data.js μόνο μετά την επαλήθευση\n'
+                                  '- [ ] Bump DATA_VERSION και αποστολή push (μόνο τώρα)\n\n'
+                                  '_Αυτόματη ανίχνευση — όχι επαληθευμένη νομική πληροφορία. Το ραντάρ δεν αλλάζει δεδομένα._')
+                          issue(f'[Ραντάρ] Νέο ΦΕΚ Α΄ {n}/{target_year} — πιθανή τροποποίηση ΚΟΚ', body)
+                  alerts['checkedThrough'] = {'year': target_year, 'issue': n}
+                  time.sleep(0.4)
+              alerts['lastCheck'] = now(); alerts['lastSuccess'] = now(); alerts['lastError'] = err
+              save('law-alerts.json', alerts)
+              print(f'checked {len(new)} candidates, new alerts {found}, year {target_year}, through {alerts.get("checkedThrough")}')
+
+          main()
+          PYEOF
+
+      - name: Commit law-alerts.json
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add law-alerts.json
+          if git diff --cached --quiet; then
+            echo "Καμία αλλαγή στο law-alerts.json"
+          else
+            git commit -m "Radar: εβδομαδιαίος έλεγχος νομοθεσίας"
+            git push || (git pull --rebase && git push)
+          fi
