@@ -1,6 +1,11 @@
 {
   "schema": 1,
   "alerts": [],
-  "lastError": "Δεν βρέθηκε έγκυρο ΦΕΚ στο law-meta.json",
-  "lastCheck": "2026-12-03T19:24:27Z"
+  "lastError": "Azure list unavailable (HTTP Error 404: The specified resource does not exist.); fallback probe",
+  "lastCheck": "2026-12-03T19:30:25Z",
+  "checkedThrough": {
+    "year": 2026,
+    "issue": 206
+  },
+  "lastSuccess": "2026-12-03T19:30:25Z"
 }
