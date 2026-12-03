@@ -127,7 +127,7 @@ const data = [
         suspend: '10 ημέρες αδ. οδ.', details: 'Αφαίρεση άδειας οδήγησης', points: 0, criminal: false, half: true,
         fullDescription: 'Ο οδηγός που σταθμεύει σε απαγορευμένη θέση τοποθετεί πινακίδα ή συσκευή επισήμανσης σε απόσταση >20μ. εντός κατοικημένης και >50μ. εκτός.' },
     { id: 35, category: 'στάθμευση', name: 'Σε απαγορευτική κίτρινη ζιγκ-ζαγκ', article: '8§8η', fine: 150, severity: 4,
-        suspend: '20 ημέρες αδ. οδ.', details: 'Αφαίρεση άδειας οδήγησης', points: 0, criminal: false, half: true,
+        suspend: '20 ημέρες αδ. οδ.', details: 'Αφαίρεση άδειας οδήγησης', points: 0, criminal: false, half: false,
         fullDescription: 'Απαγορεύεται η στάθμευση στην πλευρά της οδού που έχει διαγραμμιστεί με κίτρινη τεθλασμένη γραμμή (ζιγκ-ζαγκ).' },
     { id: 36, category: 'στάθμευση', name: 'Κίνηση / στάθμευση σε λεωφορειολωρίδα', article: '8§8ι', fine: 30, severity: 2,
         suspend: '40 ημέρες αδ. οδ.', details: 'Αφαίρεση άδειας οδήγησης (κατηγορία Σ)', points: 5, criminal: false, half: true,
