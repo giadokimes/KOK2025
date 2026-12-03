@@ -26,36 +26,45 @@ function stripOtaNoiseWords(str) {
         .join(' ').trim();
 }
 
-function findOtaMatch(municipality) {
-    if (!municipality) return null;
+function findOtaMatches(municipality) {
+    if (!municipality || !Array.isArray(otaList)) return [];
     const inputNorm = normalizeOtaString(municipality);
     const inputStripped = stripOtaNoiseWords(municipality);
     const inputTokens = inputStripped.split(' ').filter(Boolean);
+    if (!inputNorm && !inputStripped) return [];
 
-    // 1) Ακριβής ταύτιση μετά την αφαίρεση θορύβου
-    let found = otaList.find(item =>
+    // 1) Ακριβής ταύτιση μετά την αφαίρεση θορύβου — ΟΛΑ τα ταιριάσματα
+    let hits = otaList.filter(item =>
         stripOtaNoiseWords(item.name) === inputStripped
     );
-    if (found) return found;
+    if (hits.length) return hits;
 
     // 2) Substring match (και προς τις δύο κατευθύνσεις)
-    found = otaList.find(item => {
-        const itemNorm = normalizeOtaString(item.name);
-        return itemNorm.includes(inputNorm) || inputNorm.includes(itemNorm);
-    });
-    if (found) return found;
+    if (inputNorm.length >= 3) {
+        hits = otaList.filter(item => {
+            const itemNorm = normalizeOtaString(item.name);
+            return itemNorm.includes(inputNorm) || inputNorm.includes(itemNorm);
+        });
+        if (hits.length) return hits;
+    }
 
     // 3) Όλα τα tokens εισόδου υπάρχουν στο ΟΤΑ (ή ως πρόθεμα)
     if (inputTokens.length > 0) {
-        found = otaList.find(item => {
+        hits = otaList.filter(item => {
             const otaTokens = stripOtaNoiseWords(item.name).split(' ').filter(Boolean);
             return inputTokens.every(t =>
                 otaTokens.some(ot => ot === t || ot.startsWith(t) || t.startsWith(ot))
             );
         });
-        if (found) return found;
+        if (hits.length) return hits;
     }
-    return null;
+    return [];
+}
+
+// Συμβατότητα με όσα ήδη καλούν findOtaMatch (π.χ. αναζήτηση ΟΤΑ)
+function findOtaMatch(municipality) {
+    const hits = findOtaMatches(municipality);
+    return hits.length ? hits[0] : null;
 }
 
 // ===== ΧΕΙΡΟΚΙΝΗΤΗ ΑΝΑΖΗΤΗΣΗ =====
@@ -259,13 +268,24 @@ async function reverseGeocodeOta(lat, lon) {
                                 components.municipality ||
                                 components.city;
 
-            if (municipality) {
-                const found = findOtaMatch(municipality);
-                if (found) {
-                    selectOta(found.name, found.code);
-                    showToast('Εντοπίστηκε: ' + found.name + ' (' + found.code + ')');
-                } else {
+                         if (municipality) {
+                const matches = findOtaMatches(municipality);
+                if (matches.length === 0) {
                     showToast('Εντοπίστηκε: ' + municipality + ' (δεν βρέθηκε σε ΟΤΑ)');
+                } else if (matches.length === 1) {
+                    selectOta(matches[0].name, matches[0].code);
+                    showToast('Εντοπίστηκε: ' + matches[0].name + ' (' + matches[0].code + ')');
+                } else {
+                    const prefixes = otaRegionPrefixes(components);
+                    const narrowed = prefixes
+                        ? matches.filter(m => prefixes.indexOf(String(m.code).slice(0, 2)) >= 0)
+                        : [];
+                    if (narrowed.length === 1) {
+                        selectOta(narrowed[0].name, narrowed[0].code);
+                        showToast('Εντοπίστηκε: ' + narrowed[0].name + ' (' + narrowed[0].code + ')');
+                    } else {
+                        openOtaPicker(narrowed.length > 1 ? narrowed : matches, municipality);
+                    }
                 }
             } else {
                 showToast('Δεν βρέθηκε δήμος στην τοποθεσία σου.');
@@ -373,3 +393,133 @@ function loadSavedAddress() {
         addressSpan.className = 'address-found';
     }
 }
+
+// ============================================================
+// OTA DISAMBIGUATION (v27) — συνώνυμοι δήμοι (Ηράκλειο Κρήτης/Αττικής)
+// ============================================================
+function otaNorm(s) {
+    return String(s || '')
+        .normalize('NFD').replace(/[\u0300-\u036f]/g, '')
+        .toUpperCase()
+        .replace(/[^A-ZΑ-Ω0-9 ]/g, ' ')
+        .replace(/\s+/g, ' ')
+        .trim();
+}
+
+// Τα δύο πρώτα ψηφία του κωδικού ΟΤΑ = νομός. Χαρτογράφηση περιφέρειας.
+function otaRegionPrefixes(components) {
+    if (!components) return null;
+    const s = otaNorm([components.state, components.region, components.county, components.state_district]
+        .filter(Boolean).join(' '));
+    if (!s) return null;
+    if (s.indexOf('ΑΤΤΙΚ') >= 0 || s.indexOf('ATTICA') >= 0) return ['95', '96', '97', '98'];
+    if (s.indexOf('ΚΡΗΤ') >= 0 || s.indexOf('CRETE') >= 0) return ['91', '92', '93', '94'];
+    if (s.indexOf('ΜΑΚΕΔΟΝ') >= 0 || s.indexOf('MACEDONIA') >= 0 || s.indexOf('ΘΡΑΚ') >= 0) {
+        if (s.indexOf('ΚΕΝΤΡ') >= 0 || s.indexOf('CENTRAL') >= 0) return ['53', '54', '57', '59', '61', '62', '64'];
+        if (s.indexOf('ΔΥΤ') >= 0 || s.indexOf('WEST') >= 0) return ['51', '56', '58', '63'];
+        return ['52', '55', '71', '72', '73'];
+    }
+    if (s.indexOf('ΘΕΣΣΑΛ') >= 0 || s.indexOf('THESSAL') >= 0) return ['41', '42', '43', '44'];
+    if (s.indexOf('ΗΠΕΙΡ') >= 0 || s.indexOf('EPIRUS') >= 0) return ['31', '32', '33', '34'];
+    if (s.indexOf('ΠΕΛΟΠΟΝΝΗΣ') >= 0 || s.indexOf('PELOPONNESE') >= 0) return ['11', '12', '15', '16', '17'];
+    if (s.indexOf('ΣΤΕΡΕΑ') >= 0) return ['03', '04', '05', '07', '08'];
+    if (s.indexOf('ΙΟΝΙ') >= 0 || s.indexOf('IONIAN') >= 0) return ['21', '22', '23', '24'];
+    if (s.indexOf('ΔΥΤ') >= 0 && s.indexOf('ΕΛΛΑΔ') >= 0) return ['01', '13', '14'];
+    if (s.indexOf('ΑΙΓΑΙΟ') >= 0 || s.indexOf('AEGEAN') >= 0) {
+        if (s.indexOf('ΒΟΡΕΙ') >= 0 || s.indexOf('NORTH') >= 0) return ['83', '84', '85'];
+        if (s.indexOf('ΝΟΤΙ') >= 0 || s.indexOf('SOUTH') >= 0) return ['81', '82'];
+        return ['81', '82', '83', '84', '85'];
+    }
+    return null;
+}
+
+function otaPickerStyles() {
+    if (document.getElementById('otaPickerStyles')) return;
+    const st = document.createElement('style');
+    st.id = 'otaPickerStyles';
+    st.textContent = [
+        '#otaPickerOverlay .ota-pick-card{width:100%;max-width:480px;background:#fff;border-top:3px solid #D9B36C;border-radius:18px 18px 0 0;box-shadow:0 -10px 40px rgba(4,21,46,.35);padding:16px 16px 20px;box-sizing:border-box}',
+        '#otaPickerOverlay .ota-pick-head{display:flex;align-items:center;font-size:17px;color:#0B1F3A}',
+        '#otaPickerOverlay .ota-pick-x{margin-left:auto;background:#eef2f7;border:0;border-radius:9px;width:34px;height:34px;font-size:15px;color:#0B1F3A;cursor:pointer}',
+        '#otaPickerOverlay .ota-pick-sub{margin:8px 0 12px;font-size:13px;line-height:1.5;color:#5b6b80}',
+        '#otaPickerOverlay .ota-pick-scroll{max-height:46vh;overflow-y:auto;padding-right:4px;scrollbar-width:thin;scrollbar-color:#D9B36C #eef2f7}',
+        '#otaPickerOverlay .ota-pick-scroll::-webkit-scrollbar{width:8px}',
+        '#otaPickerOverlay .ota-pick-scroll::-webkit-scrollbar-track{background:#eef2f7;border-radius:8px}',
+        '#otaPickerOverlay .ota-pick-scroll::-webkit-scrollbar-thumb{background:#D9B36C;border-radius:8px}',
+        '#otaPickerOverlay .ota-pick-scroll::-webkit-scrollbar-thumb:hover{background:#c9a05a}',
+        '#otaPickerOverlay .ota-pick-btn{display:flex;align-items:center;gap:10px;width:100%;text-align:left;background:#F4F6F9;border:1.5px solid #E2E8F0;border-radius:12px;padding:14px;margin:8px 0;font-size:15px;font-weight:600;color:#0B1F3A;cursor:pointer;min-height:52px;font-family:inherit}',
+        '#otaPickerOverlay .ota-pick-btn:active{background:#fff7e6;border-color:#D9B36C}',
+        '#otaPickerOverlay .ota-pick-code{margin-left:auto;font-weight:800;color:#13294B;background:#e8eef7;border-radius:8px;padding:4px 9px;font-size:13px}',
+        '#otaPickerOverlay .ota-pick-cancel{width:100%;margin-top:12px;background:#eef2f7;border:0;border-radius:12px;padding:13px;font-size:14px;font-weight:700;color:#0B1F3A;cursor:pointer;min-height:48px;font-family:inherit}',
+        'body.dark #otaPickerOverlay .ota-pick-card{background:#13294B}',
+        'body.dark #otaPickerOverlay .ota-pick-head{color:#eaf0f7}',
+        'body.dark #otaPickerOverlay .ota-pick-sub{color:#9fb2cc}',
+        'body.dark #otaPickerOverlay .ota-pick-btn{background:#0B1F3A;border-color:#24406b;color:#eaf0f7}',
+        'body.dark #otaPickerOverlay .ota-pick-code{background:#24406b;color:#D9B36C}',
+        'body.dark #otaPickerOverlay .ota-pick-x,body.dark #otaPickerOverlay .ota-pick-cancel{background:#24406b;color:#eaf0f7}',
+        'body.dark #otaPickerOverlay .ota-pick-scroll{scrollbar-color:#D9B36C #24406b}',
+        'body.dark #otaPickerOverlay .ota-pick-scroll::-webkit-scrollbar-track{background:#24406b}'
+    ].join('\n');
+    document.head.appendChild(st);
+}
+
+function closeOtaPicker() {
+    const el = document.getElementById('otaPickerOverlay');
+    if (el && el.parentNode) el.parentNode.removeChild(el);
+    document.body.classList.remove('modal-open');
+}
+
+function openOtaPicker(matches, label) {
+    closeOtaPicker();
+    otaPickerStyles();
+    const esc = function (s) {
+        return String(s).replace(/[&<>"']/g, function (c) {
+            return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c];
+        });
+    };
+    const ov = document.createElement('div');
+    ov.id = 'otaPickerOverlay';
+    ov.setAttribute('role', 'dialog');
+    ov.setAttribute('aria-modal', 'true');
+    ov.style.cssText = 'position:fixed;inset:0;z-index:9999;background:rgba(4,21,46,.55);display:flex;align-items:flex-end;justify-content:center';
+    const rows = matches.map(function (m, i) {
+        return '<button type="button" class="ota-pick-btn" data-ota-idx="' + i + '">' +
+            '<span>' + esc(m.name) + '</span>' +
+            '<span class="ota-pick-code">' + esc(m.code) + '</span></button>';
+    }).join('');
+    ov.innerHTML =
+        '<div class="ota-pick-card">' +
+        '<div class="ota-pick-head"><strong>Ποιος δήμος;</strong>' +
+        '<button type="button" class="ota-pick-x" aria-label="Κλείσιμο">✕</button></div>' +
+        '<p class="ota-pick-sub">Εντοπίστηκε «' + esc(label || '') + '» — βρέθηκαν ' + matches.length +
+        ' δήμοι με αυτό το όνομα. Διάλεξε τον σωστό, ώστε ο κωδικός ΟΤΑ στο PDF να είναι ακριβής.</p>' +
+        '<div class="ota-pick-scroll">' + rows + '</div>' +
+        '<button type="button" class="ota-pick-cancel">Άκυρο</button>' +
+        '</div>';
+    document.body.appendChild(ov);
+    document.body.classList.add('modal-open');
+
+    ov.addEventListener('click', function (e) {
+        if (e.target === ov) { closeOtaPicker(); return; }
+        const t = e.target;
+        const btn = t.closest ? t.closest('[data-ota-idx]') : null;
+        if (btn) {
+            const m = matches[parseInt(btn.getAttribute('data-ota-idx'), 10)];
+            closeOtaPicker();
+            if (m) {
+                selectOta(m.name, m.code);
+                if (typeof showToast === 'function') showToast('Επιλέχθηκε: ' + m.name + ' (' + m.code + ')');
+            }
+            return;
+        }
+        if (t.closest && (t.closest('.ota-pick-x') || t.closest('.ota-pick-cancel'))) closeOtaPicker();
+    });
+}
+
+document.addEventListener('keydown', function (e) {
+    if (e.key === 'Escape') closeOtaPicker();
+});
+
+window.findOtaMatches = findOtaMatches;
+window.openOtaPicker = openOtaPicker;
+window.closeOtaPicker = closeOtaPicker;
