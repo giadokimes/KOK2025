@@ -1,6 +1,6 @@
-/* ΚΟΚ Τσέπης — Έλεγχος οχήματος / ασφάλισης (v24) */
+/* ΚΟΚ Τσέπης — Έλεγχος οχήματος / ασφάλισης (v27) */
 
-const OPENCAR_URL = 'https://dilosi.services.gov.gr/templates/VEHICLE-INSURANCE/create';
+const OPENCAR_URL = 'https://opencar.data.gov.gr/';
 
 function normalizePlate(value) {
     return (value || '').toUpperCase().replace(/[\s-]/g, '').trim();
@@ -26,33 +26,33 @@ function closeVehicleCheck() {
     document.body.classList.remove('modal-open');
 }
 
-function openOpenCar() {
+async function openOpenCar() {
     const input = document.getElementById('vehiclePlateInput');
     const plate = normalizePlate(input ? input.value : '');
     if (!plate) {
-        if (typeof showToast === 'function') {
-            showToast('Συμπλήρωσε τον αριθμό κυκλοφορίας.');
-        } else {
-            alert('Συμπλήρωσε αριθμό κυκλοφορίας.');
-        }
+        if (typeof showToast === 'function') showToast('Συμπλήρωσε τον αριθμό κυκλοφορίας.');
+        else alert('Συμπλήρωσε αριθμό κυκλοφορίας.');
         if (input) input.focus();
         return;
+    }
+    if (!/^[A-ZΑ-Ω]{2,4}\d{3,4}$/.test(plate)) {
+        if (typeof showToast === 'function') showToast('Έλεγξε τη μορφή της πινακίδας (π.χ. ΝΚΑ1234).');
     }
 
     sessionStorage.setItem('kok_last_vehicle_plate', plate);
 
     let copied = false;
     try {
-        navigator.clipboard.writeText(plate).then(() => {
-            copied = true;
-            if (typeof showToast === 'function') {
-                showToast('Πινακίδα αντιγράφηκε στο πρόχειρο! Επικόλλησέ την στη φόρμα του OpenCar.');
-            }
-        }).catch(() => {});
-    } catch (_) {}
+        await navigator.clipboard.writeText(plate);
+        copied = true;
+    } catch (e) {
+        copied = false;
+    }
 
-    if (!copied && typeof showToast === 'function') {
-        showToast('Δεν ήταν δυνατή η αντιγραφή. Αντιγράψτε την πινακίδα χειροκίνητα.');
+    if (typeof showToast === 'function') {
+        showToast(copied
+            ? 'Η πινακίδα αντιγράφηκε. Επικόλλησέ τη στο OpenCar.'
+            : 'Αντιγραφή δεν ήταν δυνατή. Αντίγραψε την πινακίδα χειροκίνητα.');
     }
 
     window.open(OPENCAR_URL, '_blank', 'noopener,noreferrer');
