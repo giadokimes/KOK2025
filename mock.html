@@ -1,0 +1,184 @@
+<!DOCTYPE html>
+<html lang="el">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>ΚΟΚ Τσέπης — Οπτική Μακέτα v27</title>
+<style>
+:root{--navy:#0B1F3A;--navy2:#13294B;--gold:#D9B36C;--red:#DC2626;--green:#16A34A;--amber:#D97706;--orange:#EA580C;--bg:#F4F6F9;--card:#fff;--ink:#0F172A;--muted:#64748B;--line:#E2E8F0}
+*{box-sizing:border-box;margin:0;padding:0;font-family:'Inter',system-ui,-apple-system,'Segoe UI',Roboto,sans-serif}
+body{background:linear-gradient(160deg,#0a1628,#13294B);min-height:100vh;padding:26px 12px 70px}
+.wrap{max-width:400px;margin:0 auto}
+.intro{color:#cbd5e1;font-size:13px;line-height:1.6;background:rgba(255,255,255,.05);border:1px solid rgba(217,179,108,.3);border-radius:14px;padding:14px;margin-bottom:8px}
+.intro b{color:var(--gold)}
+.cap{color:var(--gold);font-weight:700;font-size:15px;margin:30px 0 10px;letter-spacing:.4px}
+.cap small{display:block;color:#8aa0bd;font-weight:400;font-size:11px;margin-top:3px}
+.phone{width:100%;max-width:350px;margin:0 auto;background:var(--bg);border-radius:34px;border:9px solid #0a1628;box-shadow:0 18px 50px rgba(0,0,0,.55);overflow:hidden}
+.scr{padding:14px 14px 16px;font-size:14px;color:var(--ink)}
+.hdr{display:flex;align-items:center;gap:7px}
+.dot{width:20px;height:20px;border-radius:6px;background:var(--navy);position:relative}
+.dot:after{content:"";position:absolute;inset:5px;border-radius:3px;background:var(--gold)}
+.brand{font-weight:800;color:var(--navy);font-size:15px}
+.pill{font-size:9px;background:#e8eef7;color:var(--navy);padding:3px 7px;border-radius:999px;font-weight:700}
+.sos{margin-left:auto;background:var(--red);color:#fff;font-weight:800;font-size:12px;padding:7px 12px;border-radius:10px}
+.search{display:flex;align-items:center;gap:8px;background:#fff;border:1.5px solid var(--line);border-radius:14px;padding:11px 12px;margin:12px 0;color:var(--muted);font-size:13px}
+.seg{display:flex;background:#e8eef7;border-radius:12px;padding:3px;margin:10px 0}
+.seg span{flex:1;text-align:center;font-size:11px;padding:7px 0;border-radius:9px;color:var(--muted);font-weight:700}
+.seg .on{background:var(--navy);color:#fff}
+.chips{display:flex;gap:6px;flex-wrap:wrap;margin:8px 0}
+.chip{font-size:11px;padding:6px 10px;border-radius:999px;background:#fff;border:1px solid var(--line);color:var(--navy);font-weight:600}
+.chip.on{background:var(--gold);border-color:var(--gold)}
+.count{display:flex;justify-content:space-between;font-size:11px;color:var(--muted);margin:10px 2px}
+.vcard{background:#fff;border:1px solid var(--line);border-radius:16px;padding:12px;margin:8px 0;box-shadow:0 1px 3px rgba(15,23,42,.06)}
+.vtop{display:flex;align-items:center;gap:8px}
+.fine{font-size:24px;font-weight:800;color:var(--navy)}
+.cat{font-size:9px;font-weight:800;padding:3px 7px;border-radius:6px;color:#fff}
+.e1{background:var(--green)}.e2{background:var(--amber)}.e3{background:var(--orange)}.e4{background:var(--red)}
+.vname{font-weight:700;font-size:14px;margin:7px 0 3px}
+.vmeta{font-size:11px;color:var(--muted)}
+.icobtn{margin-left:auto;display:flex;gap:6px}
+.box{width:30px;height:30px;border-radius:8px;border:1.5px solid var(--line);display:flex;align-items:center;justify-content:center}
+.box.check{background:var(--navy);border-color:var(--navy)}
+.box.star{background:#fff7e6;border-color:var(--gold)}
+.nav{display:flex;justify-content:space-around;background:var(--navy);padding:11px 6px;margin:14px -14px -16px}
+.nav div{color:#9fb2cc;font-size:8px;text-align:center;display:flex;flex-direction:column;align-items:center;gap:4px;font-weight:600}
+.nav .on{color:var(--gold)}
+.nav svg{width:20px;height:20px}
+.san{width:100%;border-collapse:collapse;font-size:12px;margin:10px 0}
+.san td{padding:7px 4px;border-bottom:1px solid var(--line)}
+.san td:last-child{text-align:right;font-weight:700}
+.strike{color:var(--muted);text-decoration:line-through;font-size:14px;font-weight:600;margin-left:6px}
+.half{background:var(--gold);color:var(--navy);font-size:9px;font-weight:800;padding:2px 6px;border-radius:6px;margin-left:6px}
+.art{font-size:11px;color:var(--muted);font-weight:600;margin-top:2px}
+.note{background:#fff7e6;border:1px solid var(--gold);border-radius:10px;padding:9px 10px;font-size:11px;color:var(--navy);margin:10px 0;font-weight:600}
+.src{display:inline-block;font-size:10px;background:#e8eef7;color:var(--navy);padding:5px 9px;border-radius:8px;font-weight:700;margin-top:8px}
+.law{font-size:11px;color:var(--muted);line-height:1.5;margin-top:10px;border-left:3px solid var(--gold);padding-left:9px}
+.btn{display:block;width:100%;text-align:center;background:var(--navy);color:#fff;font-weight:700;font-size:13px;padding:12px;border-radius:12px;margin-top:12px}
+.btn.gold{background:var(--gold);color:var(--navy)}
+.field{background:#fff;border:1.5px solid var(--line);border-radius:12px;padding:11px 12px;font-size:13px;color:var(--ink);margin:10px 0}
+.radio{display:flex;align-items:center;gap:9px;background:#fff;border:1.5px solid var(--line);border-radius:12px;padding:11px 12px;margin:7px 0;font-size:13px}
+.radio.on{border-color:var(--gold);background:#fff7e6}
+.radio .code{margin-left:auto;font-weight:800;color:var(--navy);font-size:12px}
+.rdot{width:16px;height:16px;border-radius:50%;border:2px solid var(--muted)}
+.radio.on .rdot{border-color:var(--gold);background:var(--gold)}
+.em{background:var(--red);padding:18px 16px;color:#fff}
+.em h2{font-size:18px;font-weight:800;letter-spacing:.5px;display:flex;align-items:center}
+.em .x{margin-left:auto;font-size:16px;opacity:.8}
+.calls{display:flex;gap:12px;margin:16px 0}
+.callbtn{flex:1;background:#fff;color:var(--red);border-radius:18px;padding:20px 8px;text-align:center}
+.callbtn b{font-size:34px;font-weight:800;display:block;line-height:1}
+.callbtn small{display:block;color:#b91c1c;font-weight:700;font-size:11px;margin-top:6px}
+.emrow{display:flex;gap:12px;margin:6px 0 16px}
+.embtn{flex:1;background:rgba(255,255,255,.15);border:2px solid #fff;color:#fff;border-radius:14px;padding:15px;text-align:center;font-weight:800;font-size:16px}
+.steps{background:rgba(0,0,0,.18);border-radius:12px;padding:12px;font-size:12px;line-height:1.7}
+.steps b{display:block;margin-bottom:5px;font-size:12px}
+.topbar{display:flex;align-items:center;gap:6px;background:var(--navy);color:#fff;padding:10px 12px;margin:-14px -14px 12px;font-size:12px;font-weight:700}
+.topbar .mini{background:var(--red);padding:4px 8px;border-radius:7px;font-size:11px}
+.topbar .x{margin-left:auto;opacity:.7}
+.dots{display:flex;gap:5px;justify-content:center;margin:6px 0 14px}
+.dots i{width:8px;height:8px;border-radius:50%;background:#cbd5e1}
+.dots i.on{background:var(--red)}
+.steptitle{text-align:center;font-size:24px;font-weight:800;color:var(--navy);letter-spacing:.5px;margin:6px 0 12px}
+.diagram{display:flex;justify-content:center;margin:8px 0}
+.biginfo{text-align:center;font-size:14px;font-weight:700;color:var(--ink);line-height:1.6;margin:10px 0}
+.tools{display:flex;gap:8px;margin:12px 0}
+.tool{flex:1;background:#fff;border:1.5px solid var(--line);border-radius:12px;padding:10px;text-align:center;font-size:11px;font-weight:700;color:var(--navy)}
+.tool.on{background:var(--navy);color:#fff;border-color:var(--navy)}
+.tool small{display:block;font-weight:400;color:var(--muted);font-size:10px;margin-top:2px}
+.tool.on small{color:#9fb2cc}
+.counter{text-align:center;font-size:13px;font-weight:800;color:var(--red);margin:6px 0}
+.pn{display:flex;gap:10px;margin-top:14px}
+.pn div{flex:1;text-align:center;padding:12px;border-radius:12px;font-weight:700;font-size:13px}
+.pn .back{background:#e8eef7;color:var(--navy)}
+.pn .next{background:var(--red);color:#fff}
+.aed{background:var(--red);color:#fff;padding:30px 18px;text-align:center;min-height:380px;display:flex;flex-direction:column;justify-content:center}
+.aed .warn{font-size:28px;font-weight:800;line-height:1.25;letter-spacing:.5px}
+.aed .sub{font-size:16px;font-weight:700;margin:18px 0;opacity:.95}
+.aed .hint{background:rgba(0,0,0,.2);border-radius:12px;padding:12px;font-size:12px;line-height:1.6;margin-top:10px}
+.foot{color:#8aa0bd;font-size:11px;text-align:center;margin-top:34px;line-height:1.6}
+svg{display:block}
+</style>
+</head>
+<body>
+<div class="wrap">
+
+<div class="intro"><b>Οπτική μακέτα —预览 μόνο.</b> Στατική εικόνα των οθόνων, χωρίς λειτουργικότητα. Δεν είναι η εφαρμογή και δεν αλλάζει τίποτα στο repo. Τα frozen (PDF, modals, signs, IDs/πεδία) μένουν ως έχουν. Οι αριθμοί είναι νομικά επαληθευμένοι.</div>
+
+<div class="cap">1 · Αρχική / Αναζήτηση<small>Search-first, επιλογή οχήματος, γρήγορα σενάρια, SOS μόνιμα πάνω δεξιά</small></div>
+<div class="phone"><div class="scr">
+<div class="hdr"><div class="dot"></div><div class="brand">ΚΟΚ Τσέπης</div><div class="pill">έως ΦΕΚ 5.10.26</div><div class="sos">SOS</div></div>
+<div class="search"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#64748B" stroke-width="2"><circle cx="11" cy="11" r="7"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>κινητό, 38§2, Ρ-2…</div>
+<div class="seg"><span class="on">ΙΧ</span><span>Μοτο</span><span>Φορτηγό</span><span>ΕΠΗΟ</span></div>
+<div class="chips"><span class="chip on">ΑμεΑ</span><span class="chip">Κινητό</span><span class="chip">Αλκοόλ</span><span class="chip">ΕΠΗΟ</span><span class="chip">Ζώνη</span></div>
+<div class="chips"><span class="chip on">Όλες</span><span class="chip">Στάθμευση</span><span class="chip">Κίνηση</span><span class="chip">Σήμανση</span><span class="chip">Ταχύτητα</span></div>
+<div class="count"><span>237 παραβάσεις</span><span>Ταξ: Βαρύτητα</span></div>
+<div class="vcard"><div class="vtop"><span class="fine">350€</span><span class="cat e3">Ε3-Β</span><div class="icobtn"><div class="box check"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="3"><polyline points="20 6 9 17 4 12"/></svg></div><div class="box star"><svg width="14" height="14" viewBox="0 0 24 24" fill="#D9B36C"><polygon points="12 2 15 9 22 9.3 17 14 18.5 21 12 17.3 5.5 21 7 14 2 9.3 9 9"/></svg></div></div></div><div class="vname">Χρήση κινητού εν κινήσει</div><div class="vmeta">17§2 · Άδεια 30ημ · ΣΕΣΟ 4β</div></div>
+<div class="vcard"><div class="vtop"><span class="fine">150€</span><span class="cat e2">Ε2-Β+Σ</span><div class="icobtn"><div class="box"></div><div class="box star"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="#D9B36C" stroke-width="2"><polygon points="12 2 15 9 22 9.3 17 14 18.5 21 12 17.3 5.5 21 7 14 2 9.3 9 9"/></svg></div></div></div><div class="vname">Στάθμευση σε ράμπα ΑμεΑ</div><div class="vmeta">38§2ιστ · Άδεια 60ημ · Πινακίδες 70ημ</div></div>
+<div class="nav"><div class="on"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="7"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>Αναζήτηση</div><div><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polygon points="12 2 15 9 22 9.3 17 14 18.5 21 12 17.3 5.5 21 7 14 2 9.3 9 9"/></svg>Αγαπημένα</div><div><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/></svg>PDF</div><div><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M5 17h14M5 17a2 2 0 1 1-4 0 2 2 0 0 1 4 0zM19 17a2 2 0 1 0 4 0 2 2 0 0 0-4 0zM3 17V11l2-5h10l4 5v6M3 11h18"/></svg>Όχημα</div><div><svg viewBox="0 0 24 24" fill="currentColor"><circle cx="12" cy="12" r="1.6"/><circle cx="19" cy="12" r="1.6"/><circle cx="5" cy="12" r="1.6"/></svg>Περισσ.</div></div>
+</div></div>
+
+<div class="cap">2 · Κάρτα παράβασης (ανοιγμένη)<small>Δομημένος πίνακας κυρώσεων · επιλογή «Μοτο» εφαρμόζει το ½ αυτόματα</small></div>
+<div class="phone"><div class="scr">
+<div class="seg"><span>ΙΧ</span><span class="on">Μοτο</span><span>Φορτηγό</span><span>ΕΠΗΟ</span></div>
+<div class="vcard"><div class="vtop"><span class="fine">75€</span><span class="strike">150€</span><span class="half">½ ΜΟΤΟ</span><span class="cat e2">Ε2-Β</span></div><div class="vname">Στάθμευση σε πεζοδρόμιο / πλατεία</div><div class="art">άρθρο 38§2ε</div>
+<table class="san"><tr><td>Πρόστιμο</td><td>75€ (από 150€)</td></tr><tr><td>Άδεια οδήγησης</td><td>20 ημέρες</td></tr><tr><td>Στοιχεία κυκλοφορίας</td><td>—</td></tr><tr><td>Ακινητοποίηση</td><td>—</td></tr><tr><td>ΣΕΣΟ</td><td>0 βαθμοί</td></tr><tr><td>Ποινική κύρωση</td><td>—</td></tr></table>
+<div class="note">Στάθμευση &gt;3 ώρες → νέα βεβαίωση + μεταφορά (38§11)</div>
+<span class="src">Πηγή: ΦΕΚ Α΄100/2025 · άρθρο 38</span>
+<div class="law">«Απαγορεύεται η στάση ή στάθμευση σε πεζοδρόμια, πλατείες, ειδικά ερείσματα που προορίζονται για πεζούς, καθώς και ποδηλατοδρόμους…»</div>
+<div class="btn gold">Προσθήκη στο PDF</div></div>
+</div></div>
+
+<div class="cap">3 · Υπολογιστής υποτροπής<small>Αντικαθιστά τα διπλότυπα · ακριβείς εξαιρέσεις άρθρου 110</small></div>
+<div class="phone"><div class="scr">
+<div class="hdr"><div class="brand">ΥΠΟΤΡΟΠΗ</div><div class="sos" style="background:#e8eef7;color:var(--navy)">✕</div></div>
+<div class="field">Παράβαση: Χρήση κινητού ▾</div>
+<div style="font-size:12px;color:var(--muted);margin:10px 2px 4px">Φορά εντός 5ετίας</div>
+<div class="seg"><span>1η</span><span class="on">2η</span><span>3η+</span></div>
+<div class="vcard" style="border-color:var(--gold)"><div class="fine" style="font-size:30px">1.000€</div><table class="san"><tr><td>Άδεια οδήγησης</td><td>180 ημέρες</td></tr><tr><td>Διάταξη</td><td>110§3α</td></tr></table><div class="note">Εκπαίδευση + εξέταση για επαναχορήγηση άδειας</div></div>
+<div class="btn">Προσθήκη στο PDF</div>
+</div></div>
+
+<div class="cap">4 · ΟΤΑ / Τοποθεσία<small>Disambiguation συνώνυμων δήμων · τέλος ο λάθος κωδικός στο PDF</small></div>
+<div class="phone"><div class="scr">
+<div class="hdr"><div class="brand">ΟΤΑ / ΔΙΕΥΘΥΝΣΗ</div><div class="sos" style="background:#e8eef7;color:var(--navy)">✕</div></div>
+<div class="search">Ηράκλειο</div>
+<div style="font-size:12px;color:var(--muted);margin:6px 2px">Βρέθηκαν 2 — διάλεξε:</div>
+<div class="radio"><div class="rdot"></div>Ηράκλειο Κρήτης<span class="code">9112</span></div>
+<div class="radio on"><div class="rdot"></div>Ηράκλειο Αττικής<span class="code">9518</span></div>
+<div class="btn" style="background:#e8eef7;color:var(--muted)">Εντοπισμός GPS (offline — μη διαθέσιμο)</div>
+<div class="note" style="margin-top:12px">Επιλεγμένο: Ηράκλειο Αττικής 9518<br>Λεωφ. Κηφισίας 12</div>
+</div></div>
+
+<div class="cap">5 · Έκτακτη ανάγκη<small>Δύο γιγαντιαία κουμπιά κλήσης — χωρίς confirm dialog</small></div>
+<div class="phone"><div class="em">
+<h2>ΕΚΤΑΚΤΗ ΑΝΑΓΚΗ<span class="x">✕</span></h2>
+<div class="calls"><div class="callbtn"><b>166</b><small>ΕΚΑΒ</small></div><div class="callbtn"><b>112</b><small>Ευρωπαϊκό</small></div></div>
+<div class="emrow"><div class="embtn">ΚΑΡΠΑ</div><div class="embtn">AED</div></div>
+<div class="steps"><b>Σε τροχαίο:</b>1. Ασφάλεια σκηνής (κυκλοφορία)<br>2. Κάλεσε 166 / 112<br>3. Μην μετακινείς τραυματίες εκτός άμεσου κινδύνου</div>
+</div></div>
+
+<div class="cap">6 · ΚΑΡΠΑ — βήμα συμπιέσεων<small>Μία οθόνη ανά βήμα · μετρονόμος 110 BPM + δόνηση + μετρητής</small></div>
+<div class="phone"><div class="scr">
+<div class="topbar"><span class="mini">166</span><span class="mini">112</span>ΚΑΡΠΑ · Βήμα 5/7<span class="x">✕</span></div>
+<div class="dots"><i class="on"></i><i class="on"></i><i class="on"></i><i class="on"></i><i class="on"></i><i></i><i></i></div>
+<div class="steptitle">ΣΥΜΠΙΕΣΕΙΣ ΘΩΡΑΚΑ</div>
+<div class="diagram"><svg width="120" height="120" viewBox="0 0 120 120"><rect x="35" y="10" width="50" height="100" rx="22" fill="#e8eef7" stroke="#0B1F3A" stroke-width="2"/><circle cx="60" cy="58" r="15" fill="#DC2626"/><circle cx="60" cy="58" r="7" fill="#fff"/><text x="60" y="95" font-size="9" text-anchor="middle" fill="#0B1F3A" font-weight="700">κέντρο θώρακα</text></svg></div>
+<div class="biginfo">30 συμπιέσεις · βάθος 5–6 εκ.<br>ρυθμός 100–120 / λεπτό</div>
+<div class="tools"><div class="tool on">Μετρονόμος 110<small>ON · δόνηση</small></div><div class="tool">Χρόνος 0:42<small>εναλλαγή /2΄</small></div></div>
+<div class="counter">Μετρητής: 12 / 30</div>
+<div class="pn"><div class="back">ΠΙΣΩ</div><div class="next">ΕΠΟΜΕΝΟ</div></div>
+</div></div>
+
+<div class="cap">7 · AED — κατάσταση ανάλυσης<small>Κρίσιμη κατάσταση «ΜΗΝ ΑΚΟΥΜΠΑΤΕ» με δόνηση stop</small></div>
+<div class="phone"><div class="aed">
+<div class="warn">ΜΗΝ ΑΚΟΥΜΠΑΤΕ<br>ΤΟΝ ΑΣΘΕΝΗ</div>
+<div class="sub">Ο AED ΑΝΑΛΥΕΙ…</div>
+<div class="hint">Αν ακουστεί «ΣΟΚ»: όλοι μακριά → πάτα SHOCK → άμεσα ΚΑΡΠΑ 2΄.<br>Χωρίς σοκ: άμεσα ΚΑΡΠΑ 2΄.</div>
+<div class="pn" style="margin-top:20px"><div class="back" style="background:rgba(255,255,255,.2);color:#fff">ΠΙΣΩ</div><div class="next" style="background:#fff;color:var(--red)">ΕΠΟΜΕΝΟ</div></div>
+</div></div>
+
+<div class="foot">ΚΟΚ Τσέπης — οπτική μακέτα v27 · preview μόνο<br>Αν σου αρέσει η κατεύθυνση, ξεκινάω Φάση 1 (πρώτο αρχείο: ο διορθωμένος Worker).</div>
+
+</div>
+</body>
+</html>
