@@ -31,6 +31,7 @@ jobs:
           PUSH_WORKER_URL: ${{ secrets.PUSH_WORKER_URL }}
           PUSH_SEND_SECRET: ${{ secrets.PUSH_SEND_SECRET }}
           TEST_MODE: ${{ github.event.inputs.test }}
+          EVENT_NAME: ${{ github.event_name }}
         run: |
           python3 - <<'PYEOF'
           import json, os, subprocess, urllib.request, urllib.error
@@ -48,7 +49,7 @@ jobs:
 
           cur_v, old_v = load('data-version.json'), prev('data-version.json')
           cur_m, old_m = load('law-meta.json'), prev('law-meta.json')
-          test = os.environ.get('TEST_MODE')=='true'
+                    test = os.environ.get('TEST_MODE')=='true' or os.environ.get('EVENT_NAME')=='workflow_dispatch'
           changed = (cur_v.get('version')!=old_v.get('version')) or (cur_m.get('incorporatedThrough')!=old_m.get('incorporatedThrough'))
           if not changed and not test:
               print('Καμία αλλαγή επαληθευμένης έκδοσης — δεν στέλνεται push.'); raise SystemExit(0)
