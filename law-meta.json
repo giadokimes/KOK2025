@@ -1,0 +1,92 @@
+{
+  "schema": 1,
+  "updated": "2026-12-03",
+  "note": "Ανθρωπο-επιμελημένο baseline. Αλλάζει ΜΟΝΟ μετά από επαλήθευση νόμου. Το radar γράφει ξεχωριστά στο law-alerts.json και δεν πειράζει αυτό το αρχείο.",
+  "base": {
+    "law": "5209/2025",
+    "fek": "Α' 100/13.06.2025",
+    "published": "2025-06-13",
+    "inForce": "2025-09-13",
+    "title": "Κώδικας Οδικής Κυκλοφορίας και άλλες διατάξεις",
+    "articleRange": [1, 115]
+  },
+  "incorporatedThrough": "5322/2026",
+  "amendments": [
+    {
+      "law": "5256/2025",
+      "fek": "Α' 223/08.12.2025",
+      "date": "2025-12-08",
+      "articles": ["55", "107", "112"],
+      "status": "partial",
+      "affectsData": false,
+      "topic": "Ψηφιακή ενίσχυση οδικής ασφάλειας — κάμερες, ηλεκτρονική βεβαίωση, επίδοση στον ιδιοκτήτη"
+    },
+    {
+      "law": "5268/2026",
+      "fek": "Α' 6/19.01.2026",
+      "date": "2026-01-19",
+      "articles": ["107"],
+      "status": "partial",
+      "affectsData": false,
+      "topic": "Χρηματοδότηση δικτύου καμερών καταγραφής παραβάσεων (107 παρ. 5)"
+    },
+    {
+      "law": "5290/2026",
+      "fek": "Α' 47/30.03.2026",
+      "date": "2026-03-30",
+      "articles": ["90Α", "112"],
+      "status": "incorporated",
+      "affectsData": true,
+      "topic": "Πινακίδες ειδικού συνδυασμού· ρυμουλκούμενα Ο1/Ο2 (εγγραφή id 218)"
+    },
+    {
+      "law": "5322/2026",
+      "fek": "Α' 117/24.07.2026",
+      "date": "2026-07-24",
+      "articles": ["24", "44", "103"],
+      "status": "incorporated",
+      "affectsData": true,
+      "topic": "ΕΠΗΟ (ταχύτητες, ηλικία, ασφάλιση), έγγραφα οδηγού, κυρώσεις σε οδούς >50 χλμ/ω"
+    },
+    {
+      "law": "5338/2026",
+      "fek": "Α' 159/05.10.2026",
+      "date": "2026-10-05",
+      "articles": ["94Α", "112", "114"],
+      "status": "pending",
+      "affectsData": true,
+      "topic": "Ψηφιακό σύστημα πινακίδων κυκλοφορίας και μητρώο κατασκευαστών· εξουσιοδοτικές/μεταβατικές διατάξεις"
+    }
+  ],
+  "articleAmendments": {
+    "24": ["5322/2026"],
+    "44": ["5322/2026"],
+    "55": ["5256/2025"],
+    "90Α": ["5290/2026"],
+    "94Α": ["5338/2026"],
+    "103": ["5322/2026"],
+    "107": ["5256/2025", "5268/2026"],
+    "112": ["5256/2025", "5290/2026", "5338/2026"],
+    "114": ["5338/2026"]
+  },
+  "sources": {
+    "official": [
+      { "name": "Εθνικό Τυπογραφείο (ΦΕΚ)", "url": "https://www.et.gr" },
+      { "name": "Ελληνικό Κοινοβούλιο — ν. 5209/2025", "url": "https://www.hellenicparliament.gr/nomothetiko-ergo/anazitisi-nomothetikou-ergou?law_id=7377b0f9-4ac6-404a-9f2d-b2ee000f5b7f" }
+    ],
+    "codified": [
+      { "name": "kodiko.gr — κωδικοποιημένος έως ν. 5338/2026", "url": "https://www.kodiko.gr/nomothesia/document/1181157/nomos-5209-2025" },
+      { "name": "e-nomothesia.gr — ν. 5209/2025", "url": "https://www.e-nomothesia.gr/kat-aytokinita/n-5209-2025.html" }
+    ],
+    "reference": [
+      { "name": "glavopoulos.com — ανά άρθρο (τριτογενής, για γρήγορη διασταύρωση)", "urlPattern": "https://www.glavopoulos.com/kok-{NNN}/" }
+    ]
+  },
+  "radar": {
+    "watchLaw": "5209/2025",
+    "keywords": ["5209/2025", "Κώδικας Οδικής Κυκλοφορίας", "ΚΟΚ", "τροποποίηση"],
+    "schedule": "weekly",
+    "alertsFile": "law-alerts.json",
+    "pushOnVerifiedOnly": true
+  }
+}
