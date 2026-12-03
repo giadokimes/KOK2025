@@ -101,3 +101,30 @@ self.addEventListener('fetch', (event) => {
     })
   );
 });
+// ============================================================
+// PUSH — ειδοποιήσεις νομοθεσίας
+// ============================================================
+self.addEventListener('push', (event) => {
+  let d = {};
+  try { d = event.data ? event.data.json() : {}; } catch (e) {}
+  const title = d.title || 'ΚΟΚ Τσέπης';
+  const options = {
+    body: d.body || 'Νέα ενημέρωση νομοθεσίας.',
+    icon: './icon-192-v2.png',
+    badge: './icon-192-v2.png',
+    tag: d.tag || 'kok-law-update',
+    data: { url: d.url || './' }
+  };
+  event.waitUntil(self.registration.showNotification(title, options));
+});
+
+self.addEventListener('notificationclick', (event) => {
+  event.notification.close();
+  const url = (event.notification.data && event.notification.data.url) || './';
+  event.waitUntil(
+    self.clients.matchAll({ type: 'window', includeUncontrolled: true }).then((cs) => {
+      for (const c of cs) { if ('focus' in c) return c.focus(); }
+      if (self.clients.openWindow) return self.clients.openWindow(url);
+    })
+  );
+});
