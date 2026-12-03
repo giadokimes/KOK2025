@@ -3,7 +3,7 @@
 // Συνδέεται με τον kok-push Cloudflare Worker.
 // ============================================================
 
-const PUSH_WORKER_URL = 'https://kok-push.sinoriakos.workers.dev/'; // ΑΛΛΑΞΕ ΤΟ
+const PUSH_WORKER_URL = 'https://kok-push.sinoriakos.workers.dev'; // ΑΛΛΑΞΕ ΤΟ
 const PUSH_FLAG = 'kok_push_enabled';
 
 function pushSupported() {
