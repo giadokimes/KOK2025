@@ -1,5 +1,7 @@
 import json, os, subprocess, urllib.request, urllib.error
 
+UA = 'Mozilla/5.0 (Linux; Android 14) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0 Mobile Safari/537.36'
+
 def load(p):
     try:
         with open(p, encoding='utf-8') as f:
@@ -44,10 +46,12 @@ if test:
 
 cursor = None
 total = {'sent': 0, 'removed': 0, 'failed': 0}
+last_errors = []
 while True:
     u = base + '/send' + ('?cursor=' + cursor if cursor else '')
     req = urllib.request.Request(u, method='POST', data=json.dumps(payload).encode(),
-                headers={'Content-Type': 'application/json', 'Authorization': 'Bearer ' + secret, 'User-Agent': 'KOK-LawPush/1.0'})
+        headers={'Content-Type': 'application/json', 'Authorization': 'Bearer ' + secret,
+                 'User-Agent': UA, 'Accept': 'application/json'})
     try:
         r = json.loads(urllib.request.urlopen(req, timeout=60).read())
     except urllib.error.HTTPError as e:
@@ -55,10 +59,14 @@ while True:
         raise SystemExit(1)
     for k in total:
         total[k] += r.get(k, 0)
+    if r.get('errors'):
+        last_errors.extend(r['errors'])
     cursor = r.get('cursor')
     if not cursor:
         break
 
 print('push result', total)
+if last_errors:
+    print('errors:', json.dumps(last_errors, ensure_ascii=False))
 if total['sent'] == 0 and total['failed'] == 0 and total['removed'] == 0:
     print('Δεν βρέθηκαν συνδρομές στο KV. Ενεργοποίησε τις ειδοποιήσεις μέσα στην εφαρμογή.')
