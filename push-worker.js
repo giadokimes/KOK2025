@@ -1,11 +1,6 @@
 // KOK Push Worker — Cloudflare Worker + KV
-// Στήσιμο (Cloudflare dashboard, από κινητό):
-//   Workers & Pages -> Create -> Worker -> όνομα: kok-push -> Deploy
-//   Settings -> Bindings -> KV namespace -> μεταβλητή: PUSH_KV (δημιούργησε ένα namespace, π.χ. kok-push-kv)
-//   Settings -> Variables and Secrets -> Secret: SEND_SECRET = ένα μεγάλο τυχαίο μυστικό
-//   Edit code -> επικόλληση αυτού του αρχείου -> Deploy
-//   ΜΙΑ ΦΟΡΑ: άνοιξε  https://kok-push.<ο-λογαριασμός-σου>.workers.dev/setup?secret=ΤΟ_SEND_SECRET
-//   Έλεγχος:  https://kok-push.<...>.workers.dev/health
+// Bindings: PUSH_KV (KV namespace) · Secret: SEND_SECRET
+// Μία φορά: /setup?secret=SEND_SECRET
 
 const CORS = {
   'Access-Control-Allow-Origin': 'https://giadokimes.github.io',
@@ -61,11 +56,11 @@ async function hkdf(salt, ikm, info, len) {
   return okm.slice(0, len);
 }
 
-// ---- VAPID ----
 async function getVapid(env) {
   const raw = await env.PUSH_KV.get('vapid:keys');
   return raw ? JSON.parse(raw) : null;
 }
+
 async function vapidAuth(env, audience) {
   const kp = await getVapid(env);
   if (!kp) throw new Error('VAPID not configured. Κάλεσε /setup πρώτα.');
@@ -81,7 +76,6 @@ async function vapidAuth(env, audience) {
   return { token: signingInput + '.' + b64u(sig), publicKey: kp.publicKey };
 }
 
-// ---- Web Push encryption (RFC 8291, aes128gcm) ----
 async function encryptPush(sub, payloadStr) {
   const clientPublic = unb64u(sub.keys.p256dh);
   const authSecret = unb64u(sub.keys.auth);
@@ -96,7 +90,7 @@ async function encryptPush(sub, payloadStr) {
   const cek = await hkdf(salt, ikm, enc.encode('Content-Encoding: aes128gcm\0'), 16);
   const nonce = await hkdf(salt, ikm, enc.encode('Content-Encoding: nonce\0'), 12);
 
-  const padded = cat(enc.encode(payloadStr), new Uint8Array([2])); // delimiter, χωρίς extra padding
+  const padded = cat(enc.encode(payloadStr), new Uint8Array([2]));
   const aesKey = await crypto.subtle.importKey('raw', cek, { name: 'AES-GCM' }, false, ['encrypt']);
   const ciphertext = new Uint8Array(await crypto.subtle.encrypt({ name: 'AES-GCM', iv: nonce, tagLength: 128 }, aesKey, padded));
 
@@ -123,20 +117,23 @@ async function sendOne(env, sub, payloadStr) {
     },
     body
   });
-  return res.status;
+  let detail = '';
+  if (res.status < 200 || res.status >= 300) {
+    try { detail = (await res.text()).slice(0, 200); } catch (e) {}
+  }
+  return { status: res.status, detail, host: audience };
 }
 
 export default {
   async fetch(request, env, ctx) {
     if (request.method === 'OPTIONS') return new Response(null, { status: 204, headers: CORS });
     const url = new URL(request.url);
-    const path = url.pathname;
+    const path = url.pathname.replace(/\/+$/, '') || '/';
 
     if (path === '/health') {
       return json({ ok: true, service: 'kok-push', vapidConfigured: Boolean(await getVapid(env)) });
     }
 
-    // ΜΙΑ ΦΟΡΑ: δημιουργία VAPID ζεύγους (idempotent — δεν ξαναφτιάχνει αν υπάρχει)
     if (path === '/setup') {
       if (url.searchParams.get('secret') !== env.SEND_SECRET) return json({ error: 'unauthorized' }, 401);
       const existing = await getVapid(env);
@@ -172,7 +169,6 @@ export default {
       return json({ ok: true });
     }
 
-    // Αποστολή — ΜΟΝΟ με το μυστικό (το καλεί το Action μετά από επαληθευμένο bump)
     if (path === '/send' && request.method === 'POST') {
       const auth = request.headers.get('Authorization') || '';
       if (auth !== 'Bearer ' + env.SEND_SECRET) return json({ error: 'unauthorized' }, 401);
@@ -187,19 +183,29 @@ export default {
       const cursor = url.searchParams.get('cursor') || undefined;
       const list = await env.PUSH_KV.list({ prefix: 'sub:', limit: 30, cursor });
       let sent = 0, removed = 0, failed = 0;
+      const errors = [];
       for (const k of list.keys) {
         const raw = await env.PUSH_KV.get(k.name);
         if (!raw) continue;
         let sub;
         try { sub = JSON.parse(raw); } catch (e) { await env.PUSH_KV.delete(k.name); continue; }
         try {
-          const status = await sendOne(env, sub, payload);
-          if (status === 404 || status === 410) { await env.PUSH_KV.delete(k.name); removed++; }
-          else if (status >= 200 && status < 300) sent++;
-          else failed++;
-        } catch (e) { failed++; }
+          const r = await sendOne(env, sub, payload);
+          if (r.status === 404 || r.status === 410) {
+            await env.PUSH_KV.delete(k.name);
+            removed++;
+          } else if (r.status >= 200 && r.status < 300) {
+            sent++;
+          } else {
+            failed++;
+            errors.push({ key: k.name.slice(0, 16), host: r.host, status: r.status, detail: r.detail });
+          }
+        } catch (e) {
+          failed++;
+          errors.push({ key: k.name.slice(0, 16), error: String(e) });
+        }
       }
-      return json({ ok: true, sent, removed, failed, cursor: list.list_complete ? null : list.cursor });
+      return json({ ok: true, sent, removed, failed, errors, cursor: list.list_complete ? null : list.cursor });
     }
 
     return json({ error: 'not found' }, 404);
