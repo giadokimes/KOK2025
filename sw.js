@@ -1,4 +1,4 @@
-const CACHE_VERSION = 'kok-v46';
+const CACHE_VERSION = 'kok-v47';
 
 const CORE_URLS = [
   './',
@@ -8,6 +8,7 @@ const CORE_URLS = [
   './icons.js',
   './data.js',
   './data-version.json',
+  './law-meta.json',
   './synonyms.js',
   './keywords.js',
   './scenarios.js',
@@ -17,8 +18,10 @@ const CORE_URLS = [
   './ota-data.json',
   './app.js',
   './ui.js',
+  './push.js',
   './vehicle-check.js',
   './first-aid.js',
+  './privacy.html',
   './cpr-card.png',
   './aed-card.png',
   './fonts/inter.css',
@@ -64,6 +67,11 @@ self.addEventListener('fetch', (event) => {
   if (event.request.method !== 'GET') return;
 
   const url = new URL(event.request.url);
+
+  // Μόνο same-origin. Οι κλήσεις σε geocoding/OpenCar δεν περνούν από την cache,
+  // ώστε να μην αποθηκεύονται συντεταγμένες GPS στη συσκευή.
+  if (url.origin !== self.location.origin) return;
+
   const path = url.pathname.toLowerCase();
 
   const isDynamic =
@@ -83,7 +91,13 @@ self.addEventListener('fetch', (event) => {
           }
           return response;
         })
-        .catch(() => caches.match(event.request))
+        .catch(() =>
+          caches.match(event.request).then((hit) => {
+            if (hit) return hit;
+            if (event.request.mode === 'navigate') return caches.match('./index.html');
+            return Response.error();
+          })
+        )
     );
     return;
   }
@@ -101,6 +115,7 @@ self.addEventListener('fetch', (event) => {
     })
   );
 });
+
 // ============================================================
 // PUSH — ειδοποιήσεις νομοθεσίας
 // ============================================================
