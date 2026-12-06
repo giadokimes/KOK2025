@@ -1,76 +1,534 @@
 <!DOCTYPE html>
 <html lang="el">
 <head>
-    <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Πολιτική Απορρήτου — ΚΟΚ Τσέπης</title>
-    <style>
-        body { font-family: Arial, sans-serif; max-width: 800px; margin: 0 auto; padding: 20px; line-height: 1.6; color: #333; }
-        h1 { color: #1e3a5f; border-bottom: 3px solid #D9B36C; padding-bottom: 10px; }
-        h2 { color: #1e3a5f; margin-top: 30px; }
-        .footer { margin-top: 40px; padding-top: 20px; border-top: 1px solid #ddd; font-size: 12px; color: #888; }
-    </style>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta name="theme-color" content="#0B1F3A">
+<title>Πολιτική Απορρήτου — ΚΟΚ Τσέπης</title>
+<link rel="icon" href="favicon-v2.ico" type="image/x-icon">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
+<style>
+:root{
+  --navy:#0B1F3A; --navy2:#13294B; --navy3:#1C3A63;
+  --gold:#D9B36C; --gold2:#F0D9A8; --goldDark:#A8762F;
+  --green:#16A34A; --amber:#D97706; --red:#DC2626; --blue:#2563EB; --violet:#7C3AED;
+  --bg:#F2F5F9; --surface:#FFFFFF; --ink:#0F172A; --muted:#5B6B80; --line:#DCE4EE;
+  --scrim:rgba(11,31,58,.62);
+}
+*{box-sizing:border-box;margin:0;padding:0}
+html{scroll-behavior:smooth;scroll-padding-top:88px}
+body{
+  font-family:'Inter',system-ui,-apple-system,'Segoe UI',Roboto,sans-serif;
+  background:var(--bg); color:var(--ink); font-size:15px; line-height:1.65;
+  -webkit-text-size-adjust:100%;
+}
+::-webkit-scrollbar{width:12px;height:12px}
+::-webkit-scrollbar-track{background:#E4EAF2;border-radius:8px}
+::-webkit-scrollbar-thumb{background:linear-gradient(180deg,var(--gold),var(--goldDark));border-radius:8px;border:3px solid #E4EAF2;background-clip:padding-box}
+::-webkit-scrollbar-thumb:hover{background:linear-gradient(180deg,var(--gold2),var(--gold));background-clip:padding-box}
+*{scrollbar-width:thin;scrollbar-color:var(--gold) #E4EAF2}
+
+.top{
+  position:sticky;top:0;z-index:50;
+  background:linear-gradient(112deg,var(--navy) 0%,var(--navy2) 55%,#2A1B3D 100%);
+  border-bottom:3px solid var(--gold);
+  box-shadow:0 6px 26px rgba(11,31,58,.26);
+}
+.topin{max-width:1000px;margin:0 auto;padding:11px 18px;display:flex;align-items:center;gap:12px}
+.mark{width:34px;height:34px;border-radius:10px;background:linear-gradient(140deg,var(--gold),var(--goldDark));display:grid;place-items:center;font-weight:900;color:var(--navy);font-size:15px;flex:0 0 auto}
+.topname{color:#fff;font-weight:800;font-size:15px;line-height:1.15}
+.topname small{display:block;font-weight:500;font-size:10.5px;color:var(--gold2);letter-spacing:.7px}
+.back{
+  margin-left:auto;display:inline-flex;align-items:center;gap:6px;height:38px;padding:0 14px;
+  border-radius:11px;background:rgba(255,255,255,.1);border:1.5px solid rgba(255,255,255,.28);
+  color:#fff;font-weight:700;font-size:12.5px;text-decoration:none;white-space:nowrap;transition:.16s;
+}
+.back:hover{background:rgba(255,255,255,.2)}
+.back:active{transform:scale(.97)}
+
+.hero{
+  background:
+    radial-gradient(900px 340px at 12% -10%, rgba(217,179,108,.2), transparent 60%),
+    radial-gradient(700px 300px at 92% 0%, rgba(37,99,235,.18), transparent 62%),
+    linear-gradient(160deg,var(--navy) 0%,var(--navy2) 60%,#241A38 100%);
+  color:#fff;padding:34px 18px 40px;position:relative;overflow:hidden;
+}
+.hero:after{
+  content:"";position:absolute;inset:0;pointer-events:none;opacity:.16;
+  background-image:radial-gradient(rgba(255,255,255,.5) 1px, transparent 1px);
+  background-size:22px 22px;
+}
+.heroin{max-width:1000px;margin:0 auto;position:relative;z-index:1}
+.kicker{font-size:10.5px;font-weight:800;letter-spacing:1.6px;color:var(--gold2);text-transform:uppercase}
+.hero h1{font-size:clamp(26px,5.4vw,40px);font-weight:800;line-height:1.1;margin:8px 0 10px;letter-spacing:-.4px}
+.hero p{max-width:64ch;color:#C6D6EA;font-size:14.5px}
+.stamp{display:flex;gap:8px;flex-wrap:wrap;margin-top:16px}
+.chip{display:inline-flex;align-items:center;gap:6px;font-size:11.5px;font-weight:700;padding:6px 11px;border-radius:999px;background:rgba(255,255,255,.09);border:1px solid rgba(255,255,255,.22);color:#E7EEF8}
+.chip i{width:7px;height:7px;border-radius:50%;flex:0 0 auto}
+.chip.ok i{background:#4ADE80}
+.chip.warn i{background:#FBBF24}
+.chip.info i{background:#60A5FA}
+
+.wrap{max-width:1000px;margin:0 auto;padding:22px 18px 70px;display:grid;grid-template-columns:230px 1fr;gap:26px;align-items:start}
+@media(max-width:880px){.wrap{grid-template-columns:1fr;gap:16px;padding:16px 14px 60px}}
+
+.toc{position:sticky;top:88px;background:var(--surface);border:1px solid var(--line);border-radius:16px;padding:14px;box-shadow:0 3px 16px rgba(11,31,58,.07);max-height:calc(100vh - 108px);overflow-y:auto}
+@media(max-width:880px){.toc{position:static;max-height:none}}
+.toc h2{font-size:10.5px;letter-spacing:1.2px;color:var(--muted);font-weight:800;text-transform:uppercase;margin-bottom:9px}
+.toc a{display:flex;gap:8px;align-items:baseline;padding:7px 9px;border-radius:9px;color:var(--ink);text-decoration:none;font-size:12.5px;font-weight:600;line-height:1.35;transition:.14s}
+.toc a:hover{background:#EEF3F9}
+.toc a.on{background:linear-gradient(100deg,#FFF6E4,#FFFFFF);box-shadow:inset 3px 0 0 var(--gold)}
+.toc a b{color:var(--gold);font-weight:800;font-size:11px;min-width:16px}
+
+.main{min-width:0;display:flex;flex-direction:column;gap:16px}
+.card{background:var(--surface);border:1px solid var(--line);border-radius:18px;padding:20px 20px 22px;box-shadow:0 3px 16px rgba(11,31,58,.06);scroll-margin-top:88px}
+.card>h2{display:flex;align-items:center;gap:10px;font-size:18px;font-weight:800;line-height:1.25;margin-bottom:10px;color:var(--navy)}
+.num{width:28px;height:28px;border-radius:9px;background:linear-gradient(140deg,var(--navy),var(--navy3));color:var(--gold2);display:grid;place-items:center;font-size:12.5px;font-weight:800;flex:0 0 auto}
+.card p{margin:0 0 10px;color:#22303F}
+.card p:last-child{margin-bottom:0}
+.card ul{margin:0 0 10px;padding-left:0;list-style:none}
+.card li{position:relative;padding:5px 0 5px 20px;color:#22303F}
+.card li:before{content:"";position:absolute;left:3px;top:14px;width:7px;height:7px;border-radius:2px;background:var(--gold)}
+strong{color:var(--navy);font-weight:700}
+a.lnk{color:var(--blue);font-weight:700;text-decoration:none;border-bottom:1.5px solid rgba(37,99,235,.3)}
+a.lnk:hover{border-bottom-color:var(--blue)}
+code{font-family:ui-monospace,Menlo,Consolas,monospace;font-size:12.5px;background:#EEF3F9;border:1px solid var(--line);border-radius:5px;padding:1px 5px;color:var(--navy3)}
+
+.note{border-radius:13px;padding:13px 14px;margin:12px 0 4px;font-size:13.5px;line-height:1.6;border:1px solid}
+.note.ok{background:#ECFDF3;border-color:#A7F3D0;color:#14532D}
+.note.warn{background:#FFFBEB;border-color:#FDE68A;color:#78350F}
+.note.info{background:#EFF6FF;border-color:#BFDBFE;color:#1E3A8A}
+.note.danger{background:#FEF2F2;border-color:#FECACA;color:#7F1D1D}
+.note b{display:block;margin-bottom:3px;font-weight:800}
+
+.tblwrap{overflow-x:auto;margin:12px 0 4px;border:1px solid var(--line);border-radius:13px}
+table{width:100%;border-collapse:collapse;font-size:13px;min-width:560px}
+th{background:linear-gradient(100deg,var(--navy),var(--navy2));color:var(--gold2);text-align:left;padding:10px 12px;font-size:10.5px;letter-spacing:.8px;text-transform:uppercase;font-weight:800;white-space:nowrap}
+td{padding:10px 12px;border-top:1px solid var(--line);vertical-align:top;color:#22303F}
+tr:nth-child(even) td{background:#FAFCFE}
+.tag{display:inline-block;font-size:10px;font-weight:800;padding:3px 8px;border-radius:6px;white-space:nowrap}
+.tag.local{background:#DCFCE7;color:#166534}
+.tag.cloud{background:#FEF3C7;color:#92400E}
+.tag.third{background:#E0E7FF;color:#3730A3}
+.tag.none{background:#EEF3F9;color:#475569}
+
+.acts{display:flex;gap:10px;flex-wrap:wrap;margin-top:14px}
+.btn{display:inline-flex;align-items:center;justify-content:center;gap:8px;min-height:46px;padding:0 18px;border-radius:12px;border:0;font:inherit;font-size:13.5px;font-weight:800;cursor:pointer;text-decoration:none;transition:.16s}
+.btn:active{transform:scale(.98)}
+.btn.dz{background:linear-gradient(135deg,var(--red),#991B1B);color:#fff}
+.btn.dz:hover{filter:brightness(1.08)}
+.btn.gh{background:var(--bg);color:var(--ink);border:1.5px solid var(--line)}
+.btn.gh:hover{border-color:var(--gold)}
+.btn.gd{background:linear-gradient(135deg,var(--gold),var(--goldDark));color:var(--navy)}
+.btn svg{width:17px;height:17px}
+
+.result{display:none;margin-top:13px;border-radius:13px;padding:13px 14px;font-size:13.5px;line-height:1.6;border:1px solid}
+.result.on{display:block;animation:pop .22s ease}
+.result.ok{background:#ECFDF3;border-color:#A7F3D0;color:#14532D}
+.result.err{background:#FEF2F2;border-color:#FECACA;color:#7F1D1D}
+.result b{display:block;margin-bottom:4px;font-weight:800}
+.result ul{margin:6px 0 0;padding-left:0;list-style:none}
+.result li{position:relative;padding:3px 0 3px 18px;font-size:13px}
+.result li:before{content:"";position:absolute;left:2px;top:12px;width:6px;height:6px;border-radius:2px;background:currentColor;opacity:.5}
+@keyframes pop{from{opacity:0;transform:translateY(8px)}to{opacity:1;transform:none}}
+
+.foot{max-width:1000px;margin:0 auto;padding:0 18px 46px}
+.footin{background:linear-gradient(112deg,var(--navy),var(--navy2));border-radius:18px;border-top:3px solid var(--gold);padding:20px;color:#C6D6EA;font-size:12.5px;line-height:1.7}
+.footin b{color:#fff;display:block;font-size:14px;margin-bottom:5px}
+.footin a{color:var(--gold2);font-weight:700;text-decoration:none}
+.footin a:hover{text-decoration:underline}
+
+@media print{
+  .top,.toc,.acts,.back,.btn{display:none!important}
+  body{background:#fff;font-size:11.5pt}
+  .hero{background:#fff;color:#000;padding:0 0 12px;border-bottom:2px solid #000}
+  .hero:after{display:none}
+  .hero h1,.kicker,.hero p{color:#000}
+  .chip{border:1px solid #999;color:#000;background:#fff}
+  .wrap{display:block;padding:12px 0;max-width:none}
+  .card{break-inside:avoid;box-shadow:none;border:1px solid #bbb;margin-bottom:10px;padding:12px}
+  .num{background:#fff;color:#000;border:1px solid #000}
+  th{background:#eee;color:#000}
+  .footin{background:#fff;color:#000;border:1px solid #999}
+  .footin b,.footin a{color:#000}
+}
+</style>
 </head>
 <body>
 
-<h1>Πολιτική Απορρήτου</h1>
-<p><strong>Τελευταία ενημέρωση:</strong> 17 Σεπτεμβρίου 2026</p>
-<p><strong>Εφαρμογή:</strong> ΚΟΚ Τσέπης</p>
-
-<h2>1. Εισαγωγή</h2>
-<p>Η εφαρμογή «ΚΟΚ Τσέπης» (εφεξής «η Εφαρμογή») αποτελεί βοηθητικό εργαλείο αναφοράς του Κώδικα Οδικής Κυκλοφορίας. Η παρούσα Πολιτική Απορρήτου εξηγεί πώς η Εφαρμογή χειρίζεται τα δεδομένα των χρηστών.</p>
-
-<h2>2. Δεδομένα που ΔΕΝ Συλλέγονται</h2>
-<p>Η Εφαρμογή <strong>δεν συλλέγει, δεν αποθηκεύει, δεν διαβιβάζει και δεν κοινοποιεί</strong> προσωπικά δεδομένα σε δικό της διακομιστή. Δεν χρησιμοποιούνται cookies παρακολούθησης, ούτε υπηρεσίες analytics.</p>
-
-<h2>3. Τοπική Αποθήκευση (localStorage)</h2>
-<p>Η Εφαρμογή αποθηκεύει τοπικά στη συσκευή σας (localStorage):</p>
-<ul>
-    <li>Τις παραβάσεις που έχετε επιλέξει ως «Αγαπημένα»</li>
-    <li>Τον επιλεγμένο δήμο (ΟΤΑ)</li>
-    <li>Την τελευταία εντοπισμένη διεύθυνση</li>
-    <li>Τις προτιμήσεις εμφάνισης (π.χ. σκοτεινή λειτουργία)</li>
-</ul>
-<p>Τα δεδομένα αυτά <strong>παραμένουν στη συσκευή σας</strong> και δεν αποστέλλονται πουθενά.</p>
-
-<h2>4. Υπηρεσίες Τρίτων</h2>
-<p>Η Εφαρμογή χρησιμοποιεί τις παρακάτω εξωτερικές υπηρεσίες:</p>
-
-<h3>4.1. Geolocation (GPS)</h3>
-<p>Με δική σας ενέργεια (πάτημα κουμπιού), η Εφαρμογή χρησιμοποιεί τη θέση GPS της συσκευής σας για να εντοπίσει τον δήμο (ΟΤΑ). Η θέση αποστέλλεται:</p>
-<ul>
-    <li><strong>OpenCage Geocoding API</strong> (μέσω Cloudflare Worker proxy) — για την εύρεση του δήμου</li>
-    <li><strong>OpenStreetMap Nominatim</strong> — για την εύρεση διεύθυνσης</li>
-</ul>
-<p>Οι υπηρεσίες αυτές λαμβάνουν μόνο τις συντεταγμένες GPS. Δεν αποθηκεύονται από την Εφαρμογή.</p>
-
-<h3>4.2. OpenCar (gov.gr)</h3>
-<p>Ο «Έλεγχος οχήματος» ανοίγει εξωτερικό σύνδεσμο προς την υπηρεσία OpenCar (gov.gr). Η πινακίδα αντιγράφεται τοπικά στο πρόχειρο και δεν αποστέλλεται από την Εφαρμογή.</p>
-
-<h2>5. Δικαιώματα Χρήστη</h2>
-<p>Μπορείτε να διαγράψετε όλα τα τοπικά δεδομένα της Εφαρμογής:</p>
-<ul>
-    <li>Από τις ρυθμίσεις του browser (Clear browsing data)</li>
-    <li>Από τις ρυθμίσεις της συσκευής (Apps → ΚΟΚ Τσέπης → Storage → Clear data)</li>
-</ul>
-
-<h2>6. Ασφάλεια</h2>
-<p>Η Εφαρμογή δεν συλλέγει δεδομένα, άρα δεν υπάρχει κίνδυνος διαρροής από την πλευρά μας. Οι επικοινωνίες με εξωτερικές υπηρεσίες γίνονται μέσω HTTPS.</p>
-
-<h2>7. Ανήλικοι</h2>
-<p>Η Εφαρμογή δεν απευθύνεται σε παιδιά κάτω των 13 ετών και δεν συλλέγει δεδομένα από αυτά.</p>
-
-<h2>8. Αλλαγές στην Πολιτική</h2>
-<p>Τυχόν αλλαγές στην παρούσα Πολιτική θα δημοσιεύονται σε αυτή τη σελίδα με ενημερωμένη ημερομηνία.</p>
-
-<h2>9. Επικοινωνία</h2>
-<p>Για ερωτήσεις σχετικά με την Πολιτική Απορρήτου, επικοινωνήστε μέσω του αποθετηρίου GitHub:</p>
-<p><a href="https://github.com/giadokimes/KOK2025">github.com/giadokimes/KOK2025</a></p>
-
-<div class="footer">
-    <p>© 2026 Siakos Filaretos. All Rights Reserved.</p>
-    <p>ΚΟΚ Τσέπης — Πολιτική Απορρήτου</p>
+<div class="top">
+  <div class="topin">
+    <div class="mark">Κ</div>
+    <div class="topname">ΚΟΚ Τσέπης<small>ΠΟΛΙΤΙΚΗ ΑΠΟΡΡΗΤΟΥ</small></div>
+    <a class="back" href="./">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" style="width:15px;height:15px"><path d="M19 12H5M12 19l-7-7 7-7"/></svg>
+      Επιστροφή
+    </a>
+  </div>
 </div>
+
+<div class="hero">
+  <div class="heroin">
+    <div class="kicker">Ιδιωτικότητα &amp; δεδομένα</div>
+    <h1>Τι μένει στη συσκευή σου<br>και τι φεύγει</h1>
+    <p>Η εφαρμογή είναι σχεδιασμένη ώστε η δουλειά σου — αναζήτηση παραβάσεων, επιλογές, σημείο ελέγχου, PDF — να μην περνάει από κανέναν διακομιστή. Παρακάτω αναφέρεται αναλυτικά κάθε εξαίρεση, με το πού αποθηκεύεται και πώς διαγράφεται.</p>
+    <div class="stamp">
+      <span class="chip ok"><i></i>Χωρίς analytics &amp; cookies</span>
+      <span class="chip ok"><i></i>Χωρίς λογαριασμό</span>
+      <span class="chip warn"><i></i>Ειδοποιήσεις: προαιρετικές</span>
+      <span class="chip info"><i></i>Ενημέρωση: 4 Δεκεμβρίου 2026</span>
+    </div>
+  </div>
+</div>
+
+<div class="wrap">
+
+  <nav class="toc" aria-label="Περιεχόμενα">
+    <h2>Περιεχόμενα</h2>
+    <a href="#s1"><b>1</b><span>Τι δεν συλλέγουμε</span></a>
+    <a href="#s2"><b>2</b><span>Τοπική αποθήκευση</span></a>
+    <a href="#s3"><b>3</b><span>Ειδοποιήσεις νομοθεσίας</span></a>
+    <a href="#s4"><b>4</b><span>Υπηρεσίες τρίτων</span></a>
+    <a href="#s5"><b>5</b><span>Τι δεν φεύγει ποτέ</span></a>
+    <a href="#s6"><b>6</b><span>Πίνακας δεδομένων</span></a>
+    <a href="#s7"><b>7</b><span>Διαγραφή δεδομένων</span></a>
+    <a href="#s8"><b>8</b><span>Ασφάλεια</span></a>
+    <a href="#s9"><b>9</b><span>Ανήλικοι</span></a>
+    <a href="#s10"><b>10</b><span>Νομικό περιεχόμενο</span></a>
+    <a href="#s11"><b>11</b><span>Αλλαγές &amp; επικοινωνία</span></a>
+  </nav>
+
+  <div class="main">
+
+    <section class="card" id="s1">
+      <h2><span class="num">1</span>Τι δεν συλλέγουμε</h2>
+      <p>Η εφαρμογή «ΚΟΚ Τσέπης» είναι ανεξάρτητο βοηθητικό εργαλείο αναφοράς. <strong>Δεν αποτελεί επίσημη κυβερνητική εφαρμογή</strong> και δεν συνδέεται με κρατικό φορέα.</p>
+      <ul>
+        <li>Δεν υπάρχει λογαριασμός, σύνδεση ή οποιοδήποτε στοιχείο ταυτότητας.</li>
+        <li>Δεν χρησιμοποιούνται cookies παρακολούθησης, analytics, pixels ή διαφημίσεις.</li>
+        <li>Δεν καταγράφεται τι αναζητάς, ποιες παραβάσεις επιλέγεις ή τι γράφεις στο PDF.</li>
+        <li>Η τοποθεσία GPS δεν διαβάζεται ποτέ αυτόματα — μόνο όταν πατήσεις το αντίστοιχο κουμπί.</li>
+        <li>Δεν τηρείται ιστορικό ελέγχων, συσκευή-προς-συσκευή συσχετισμός ή προφίλ χρήστη.</li>
+      </ul>
+      <div class="note ok"><b>Ο πυρήνας είναι τοπικός</b>Αναζήτηση, φίλτρα, πινακίδες, κωδικοί ΟΤΑ, υπολογισμοί προστίμων και παραγωγή PDF εκτελούνται αποκλειστικά στη συσκευή σου και λειτουργούν και χωρίς σύνδεση.</div>
+    </section>
+
+    <section class="card" id="s2">
+      <h2><span class="num">2</span>Τοπική αποθήκευση στη συσκευή</h2>
+      <p>Για να θυμάται η εφαρμογή τις επιλογές σου μεταξύ των ανοιγμάτων, αποθηκεύονται τοπικά (<code>localStorage</code>) τα εξής:</p>
+      <div class="tblwrap">
+        <table>
+          <thead><tr><th>Κλειδί</th><th>Τι κρατά</th></tr></thead>
+          <tbody>
+            <tr><td><code>kok_favorites</code></td><td>Οι κωδικοί παραβάσεων που σημείωσες με αστέρι</td></tr>
+            <tr><td><code>kok_selected_ota</code></td><td>Ο δήμος και ο κωδικός ΟΤΑ που επέλεξες</td></tr>
+            <tr><td><code>kok_last_address</code></td><td>Η τελευταία διεύθυνση σημείου ελέγχου</td></tr>
+            <tr><td><code>kok_vehicle</code></td><td>Ο τύπος οχήματος (ΙΧ / Μοτο / Φορτηγό / ΕΠΗΟ)</td></tr>
+            <tr><td><code>kok_dark_mode</code></td><td>Η προτίμηση φωτεινής ή σκοτεινής εμφάνισης</td></tr>
+            <tr><td><code>kok_push_enabled</code></td><td>Αν έχεις ενεργοποιήσει τις ειδοποιήσεις</td></tr>
+            <tr><td><code>kok_lastSeenVersion</code></td><td>Η έκδοση δεδομένων που είδες τελευταία</td></tr>
+            <tr><td><code>kok_last_vehicle_plate</code></td><td>Η τελευταία πινακίδα — <strong>προσωρινά</strong>, σβήνεται όταν κλείσει η καρτέλα</td></tr>
+          </tbody>
+        </table>
+      </div>
+      <p>Τα δεδομένα αυτά <strong>παραμένουν στη συσκευή</strong> και δεν αποστέλλονται πουθενά. Διαγράφονται από την ενότητα 7 παρακάτω ή από τις ρυθμίσεις του browser.</p>
+    </section>
+
+    <section class="card" id="s3">
+      <h2><span class="num">3</span>Ειδοποιήσεις νομοθεσίας — η μόνη εξαίρεση</h2>
+      <p>Οι ειδοποιήσεις είναι <strong>προαιρετικές</strong> και ενεργοποιούνται μόνο από εσένα, από το μενού «Περισσότερα». Αν δεν τις ενεργοποιήσεις, τίποτα από αυτή την ενότητα δεν ισχύει για σένα.</p>
+      <p>Για να φτάσει μια ειδοποίηση στη συσκευή σου, ο browser δημιουργεί μια <strong>συνδρομή推送</strong> που περιλαμβάνει μια μοναδική διεύθυνση αποστολής (<code>endpoint</code>) και δύο κρυπτογραφικά κλειδιά. Αυτή η συνδρομή αποθηκεύεται σε δική μας υποδομή:</p>
+      <ul>
+        <li><strong>Πού:</strong> Cloudflare Workers KV, σε χώρο με όνομα <code>kok-push-kv</code>.</li>
+        <li><strong>Τι:</strong> μόνο η διεύθυνση <code>endpoint</code>, τα κλειδιά <code>p256dh</code>/<code>auth</code> και η ημερομηνία εγγραφής. <strong>Κανένα όνομα, τηλέφωνο, email, τοποθεσία ή στοιχείο ελέγχου.</strong></li>
+        <li><strong>Γιατί:</strong> χωρίς αυτή τη διεύθυνση είναι τεχνικά αδύνατο να σταλεί ειδοποίηση.</li>
+        <li><strong>Πότε στέλνεται:</strong> μόνο μετά από επαληθευμένη ενημέρωση νομοθεσίας — ποτέ για διαφήμιση ή άλλο σκοπό.</li>
+        <li><strong>Πώς διαγράφεται:</strong> απενεργοποιώντας τις ειδοποιήσεις από το μενού, ή από την ενότητα 7. Η εγγραφή διαγράφεται αμέσως. Αν ο browser ακυρώσει τη συνδρομή, διαγράφεται αυτόματα στην επόμενη αποστολή.</li>
+      </ul>
+      <div class="note warn"><b>Ρόλος των υπηρεσιών推送</b>Η ίδια η διεύθυνση αποστολής εκδίδεται από την υπηρεσία του browser σου — Google FCM σε Chrome, Mozilla Autopush σε Firefox. Οι υπηρεσίες αυτές παραλαμβάνουν το κρυπτογραφημένο μήνυμα για να το προωθήσουν. Το περιεχόμενο είναι κρυπτογραφημένο από άκρο σε άκρο (Web Push, RFC 8291) και δεν αποκαλύπτει στοιχεία ελέγχου.</div>
+      <p>Η διεύθυνση <code>endpoint</code> θεωρείται τεχνικό αναγνωριστικό συσκευής. Δεν χρησιμοποιείται για αναγνώριση προσώπου, δεν συνδέεται με κανένα άλλο δεδομένο και δεν διαβιβάζεται σε τρίτους εκτός της αλυσίδας παράδοσης που περιγράφεται παραπάνω.</p>
+    </section>
+
+    <section class="card" id="s4">
+      <h2><span class="num">4</span>Υπηρεσίες τρίτων — μόνο με δική σου ενέργεια</h2>
+      <ul>
+        <li><strong>Εντοπισμός δήμου (ΟΤΑ).</strong> Με πάτημα του κουμπιού, οι συντεταγμένες GPS αποστέλλονται στο OpenCage Geocoding API μέσω δικού μας ενδιάμεσου (Cloudflare Worker), ώστε το κλειδί πρόσβασης να μην εκτίθεται. Λαμβάνονται μόνο συντεταγμένες· δεν αποθηκεύονται από την εφαρμογή.</li>
+        <li><strong>Εντοπισμός διεύθυνσης.</strong> Οι συντεταγμένες αποστέλλονται στο OpenStreetMap Nominatim για την εύρεση οδού και αριθμού. Ισχύει η πολιτική απορρήτου του OpenStreetMap Foundation.</li>
+        <li><strong>Έλεγχος οχήματος.</strong> Ανοίγει εξωτερικός σύνδεσμος προς την κρατική υπηρεσία OpenCar (<code>opencar.data.gov.gr</code>) μόνο όταν το ζητήσεις. Η πινακίδα <strong>αντιγράφεται τοπικά</strong> στο πρόχειρο και δεν αποστέλλεται από την εφαρμογή — την επικολλάς εσύ στη φόρμα της υπηρεσίας.</li>
+        <li><strong>Επίσημες πηγές.</strong> Οι σύνδεσμοι προς Εθνικό Τυπογραφείο, Κοινοβούλιο και κωδικοποιημένα κείμενα ανοίγουν σε νέα καρτέλα, με δική σου ενέργεια.</li>
+      </ul>
+      <div class="note info"><b>Δεν αποθηκεύεται ιστορικό τοποθεσίας</b>Ο Service Worker της εφαρμογής εξυπηρετεί αποκλειστικά αιτήματα προς το ίδιο origin. Οι κλήσεις εντοπισμού και οι εξωτερικοί σύνδεσμοι δεν περνούν από την cache, ώστε να μη μένουν συντεταγμένες αποθηκευμένες στη συσκευή.</div>
+    </section>
+
+    <section class="card" id="s5">
+      <h2><span class="num">5</span>Τι δεν φεύγει ποτέ από τη συσκευή</h2>
+      <ul>
+        <li>Οι παραβάσεις που επιλέγεις και η σειρά τους.</li>
+        <li>Τα στοιχεία που συμπληρώνεις ή εμφανίζονται στο PDF βεβαίωσης.</li>
+        <li>Το ίδιο το PDF — παράγεται τοπικά και δεν ανεβαίνει πουθενά.</li>
+        <li>Ο αριθμός κυκλοφορίας που γράφεις στον έλεγχο οχήματος.</li>
+        <li>Οι αναζητήσεις και οι λέξεις-κλειδιά που χρησιμοποιείς.</li>
+        <li>Ο τύπος οχήματος και ο υπολογισμός ημίσεος προστίμου.</li>
+      </ul>
+      <div class="note ok"><b>Έλεγχος πριν τη διαβίβαση</b>Αν κάτι δεν εμφανίζεται στην ενότητα 3 ή 4, δεν διαβιβάζεται. Δεν υπάρχει κρυφή τηλεμετρία, καταγραφή σφαλμάτων προς διακομιστή ή αποστολή στατιστικών χρήσης.</div>
+    </section>
+
+    <section class="card" id="s6">
+      <h2><span class="num">6</span>Συγκεντρωτικός πίνακας</h2>
+      <div class="tblwrap">
+        <table>
+          <thead><tr><th>Δεδομένο</th><th>Πού βρίσκεται</th><th>Διάρκεια</th><th>Διαγραφή</th></tr></thead>
+          <tbody>
+            <tr><td>Αγαπημένα, ΟΤΑ, διεύθυνση, όχημα, εμφάνιση</td><td><span class="tag local">Συσκευή</span></td><td>Μέχρι διαγραφής</td><td>Ενότητα 7 ή ρυθμίσεις browser</td></tr>
+            <tr><td>Τελευταία πινακίδα</td><td><span class="tag local">Συσκευή</span></td><td>Μέχρι κλείσιμο καρτέλας</td><td>Αυτόματα</td></tr>
+            <tr><td>Συνδρομή ειδοποιήσεων (endpoint + κλειδιά)</td><td><span class="tag cloud">Cloudflare KV</span></td><td>Μέχρι απενεργοποίησης</td><td>Ενότητα 7 ή κουμπί ειδοποιήσεων</td></tr>
+            <tr><td>Συντεταγμένες για εντοπισμό δήμου</td><td><span class="tag third">OpenCage</span></td><td>Δεν αποθηκεύονται από εμάς</td><td>Δεν τηρούνται</td></tr>
+            <tr><td>Συντεταγμένες για εντοπισμό οδού</td><td><span class="tag third">Nominatim</span></td><td>Δεν αποθηκεύονται από εμάς</td><td>Δεν τηρούνται</td></tr>
+            <tr><td>Κρυπτογραφημένο μήνυμα ειδοποίησης</td><td><span class="tag third">FCM / Mozilla</span></td><td>Προσωρινά, για παράδοση</td><td>Αυτόματα μετά την παράδοση</td></tr>
+            <tr><td>Αναζητήσεις, επιλογές, PDF, πινακίδες</td><td><span class="tag none">Πουθενά</span></td><td>Δεν τηρούνται</td><td>Δεν υπάρχει κάτι να διαγραφεί</td></tr>
+          </tbody>
+        </table>
+      </div>
+    </section>
+
+    <section class="card" id="s7">
+      <h2><span class="num">7</span>Διαγραφή όλων των δεδομένων σου</h2>
+      <p>Μπορείς να σβήσεις τα πάντα με μία ενέργεια. Το κουμπί παρακάτω αφαιρεί τις τοπικές επιλογές, ακυρώνει τη συνδρομή ειδοποιήσεων στη συσκευή και ζητά τη διαγραφή της εγγραφής από το Cloudflare KV.</p>
+      <div class="note danger"><b>Τι θα χαθεί</b>Τα αγαπημένα σου, ο επιλεγμένος δήμος, η τελευταία διεύθυνση, ο τύπος οχήματος και η προτίμηση εμφάνισης. Τα δεδομένα των παραβάσεων και οι πινακίδες δεν επηρεάζονται — παραμένουν διαθέσιμα.</div>
+      <div class="acts">
+        <button type="button" class="btn dz" id="wipeBtn">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 6h18M8 6V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2m3 0v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6"/><line x1="10" y1="11" x2="10" y2="17"/><line x1="14" y1="11" x2="14" y2="17"/></svg>
+          Διαγραφή όλων των δεδομένων μου
+        </button>
+        <button type="button" class="btn gh" id="inspectBtn">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="7"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>
+          Δες τι είναι αποθηκευμένο
+        </button>
+        <button type="button" class="btn gd" onclick="window.print()">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><polyline points="6 9 6 2 18 2 18 9"/><path d="M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2"/><rect x="6" y="14" width="12" height="8"/></svg>
+          Εκτύπωση πολιτικής
+        </button>
+      </div>
+      <div class="result" id="wipeResult" role="status" aria-live="polite"></div>
+      <p style="margin-top:14px">Εναλλακτικά, μπορείς να καθαρίσεις τα δεδομένα από τις ρυθμίσεις του browser (Ρυθμίσεις → Απόρρητο → Εκκαθάριση δεδομένων ιστοτόπων) ή, σε εγκατεστημένη εφαρμογή, από Ρυθμίσεις συσκευής → Εφαρμογές → ΚΟΚ Τσέπης → Αποθηκευτικός χώρος → Εκκαθάριση δεδομένων.</p>
+    </section>
+
+    <section class="card" id="s8">
+      <h2><span class="num">8</span>Ασφάλεια</h2>
+      <ul>
+        <li>Όλη η επικοινωνία γίνεται μέσω HTTPS.</li>
+        <li>Το κλειδί πρόσβασης στην υπηρεσία γεωκωδικοποίησης δεν εμφανίζεται στον κώδικα της εφαρμογής — φυλάσσεται στον ενδιάμεσο διακομιστή.</li>
+        <li>Η αποστολή ειδοποιήσεων προστατεύεται με μυστικό κλειδί· κανείς τρίτος δεν μπορεί να στείλει ειδοποίηση στους χρήστες της εφαρμογής.</li>
+        <li>Οι ειδοποιήσεις αποστέλλονται κρυπτογραφημένες (aes128gcm) και υπογεγραμμένες (VAPID).</li>
+        <li>Η cache της εφαρμογής περιορίζεται στο ίδιο origin, ώστε να μην αποθηκεύονται συντεταγμένες ή εξωτερικές απαντήσεις.</li>
+      </ul>
+      <p>Επειδή δεν τηρούνται στοιχεία ταυτότητας ή ιστορικό ελέγχων, δεν υπάρχει βάση δεδομένων χρηστών που θα μπορούσε να διαρρεύσει.</p>
+    </section>
+
+    <section class="card" id="s9">
+      <h2><span class="num">9</span>Ανήλικοι</h2>
+      <p>Η εφαρμογή απευθύνεται σε επαγγελματίες και ενήλικους χρήστες. Δεν συλλέγει εν γνώσει της δεδομένα από παιδιά κάτω των 13 ετών και δεν περιέχει διαφήμιση ή περιεχόμενο που να στοχεύει ανηλίκους.</p>
+    </section>
+
+    <section class="card" id="s10">
+      <h2><span class="num">10</span>Νομικό περιεχόμενο — αποποίηση ευθύνης</h2>
+      <p>Τα στοιχεία παραβάσεων, προστίμων και κυρώσεων βασίζονται στον Κώδικα Οδικής Κυκλοφορίας (ν. 5209/2025) όπως ισχύει μετά τους τροποποιητικούς νόμους που αναφέρονται μέσα στην εφαρμογή, στην ενότητα «Νομοθετική ενημερότητα &amp; Πηγές».</p>
+      <div class="note warn"><b>Δεν υποκαθιστά την επίσημη πηγή</b>Η εφαρμογή είναι βοηθητικό εργαλείο αναφοράς. Ο χρήστης οφείλει να επαληθεύει τις πληροφορίες με το Εθνικό Τυπογραφείο και τις ισχύουσες διατάξεις πριν από οποιαδήποτε βεβαίωση. Το PDF που παράγεται είναι σημείωμα καταγραφής και <strong>δεν υποκαθιστά το επίσημο έντυπο βεβαίωσης παράβασης</strong>. Ο δημιουργός δεν φέρει ευθύνη για λάθη, παραλείψεις ή συνέπειες από τη χρήση της εφαρμογής.</div>
+      <p>Οι περιγραφές πινακίδων που δεν έχουν επαληθευτεί με επίσημη πηγή φέρουν σχετική προειδοποίηση μέσα στην εφαρμογή. Οι πινακίδες με αριθμητική τιμή (πλάτος, ύψος, βάρος, όριο ταχύτητας) εμφανίζουν τη σημείωση ότι η τιμή αναγράφεται στην ίδια την πινακίδα και πρέπει να διαβάζεται επιτόπου.</p>
+    </section>
+
+    <section class="card" id="s11">
+      <h2><span class="num">11</span>Αλλαγές &amp; επικοινωνία</h2>
+      <p>Τυχόν αλλαγές στην παρούσα πολιτική δημοσιεύονται σε αυτή τη σελίδα με ενημερωμένη ημερομηνία. Η τρέχουσα έκδοση ισχύει από <strong>4 Δεκεμβρίου 2026</strong> και αντικαθιστά την έκδοση της 17ης Σεπτεμβρίου 2026, προσθέτοντας την ενότητα για τις προαιρετικές ειδοποιήσεις νομοθεσίας.</p>
+      <p>Για ερωτήσεις σχετικά με την ιδιωτικότητα ή για αίτημα διαγραφής που δεν μπορεί να εξυπηρετηθεί από την ενότητα 7, επικοινωνία μέσω του αποθετηρίου: <a class="lnk" href="https://github.com/giadokimes/KOK2025" target="_blank" rel="noopener">github.com/giadokimes/KOK2025</a>.</p>
+    </section>
+
+  </div>
+</div>
+
+<div class="foot">
+  <div class="footin">
+    <b>ΚΟΚ Τσέπης — Πολιτική Απορρήτου</b>
+    © 2026 Siakos Filaretos. Ανεξάρτητο βοηθητικό εργαλείο αναφοράς Κ.Ο.Κ. — δεν αποτελεί επίσημη κυβερνητική εφαρμογή.<br>
+    <a href="./">Επιστροφή στην εφαρμογή</a> · <a href="https://github.com/giadokimes/KOK2025" target="_blank" rel="noopener">Αποθετήριο</a>
+  </div>
+</div>
+
+<script>
+(function () {
+  'use strict';
+
+  var PUSH_WORKER_URL = 'https://kok-push.sinoriakos.workers.dev'.replace(/\/+$/, '');
+  var KEYS = [
+    'kok_favorites', 'kok_selected_ota', 'kok_last_address', 'kok_vehicle',
+    'kok_dark_mode', 'kok_push_enabled', 'kok_lastSeenVersion'
+  ];
+  var LABELS = {
+    kok_favorites: 'Αγαπημένες παραβάσεις',
+    kok_selected_ota: 'Επιλεγμένος δήμος (ΟΤΑ)',
+    kok_last_address: 'Τελευταία διεύθυνση σημείου ελέγχου',
+    kok_vehicle: 'Τύπος οχήματος',
+    kok_dark_mode: 'Προτίμηση εμφάνισης',
+    kok_push_enabled: 'Ρύθμιση ειδοποιήσεων',
+    kok_lastSeenVersion: 'Έκδοση δεδομένων που είδες'
+  };
+
+  function esc(s) {
+    return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) {
+      return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c];
+    });
+  }
+
+  function allKokKeys() {
+    var found = [];
+    try {
+      for (var i = 0; i < localStorage.length; i++) {
+        var k = localStorage.key(i);
+        if (k && k.indexOf('kok_') === 0) found.push(k);
+      }
+    } catch (e) {}
+    KEYS.forEach(function (k) { if (found.indexOf(k) === -1) found.push(k); });
+    return found;
+  }
+
+  function show(kind, html) {
+    var box = document.getElementById('wipeResult');
+    if (!box) return;
+    box.className = 'result on ' + kind;
+    box.innerHTML = html;
+  }
+
+  // ------------------------------------------------------------
+  // Επιθεώρηση αποθηκευμένων
+  // ------------------------------------------------------------
+  var inspectBtn = document.getElementById('inspectBtn');
+  if (inspectBtn) {
+    inspectBtn.addEventListener('click', function () {
+      var rows = [];
+      try {
+        for (var i = 0; i < localStorage.length; i++) {
+          var k = localStorage.key(i);
+          if (!k || k.indexOf('kok_') !== 0) continue;
+          var v = localStorage.getItem(k);
+          if (v === null || v === '') continue;
+          rows.push('<li><strong>' + esc(LABELS[k] || k) + '</strong> — ' + esc(v.length > 90 ? v.slice(0, 90) + '…' : v) + '</li>');
+        }
+      } catch (e) {}
+
+      var plate = null;
+      try { plate = sessionStorage.getItem('kok_last_vehicle_plate'); } catch (e) {}
+      if (plate) rows.push('<li><strong>Τελευταία πινακίδα (προσωρινή)</strong> — ' + esc(plate) + '</li>');
+
+      if (!rows.length) {
+        show('ok', '<b>Δεν βρέθηκαν αποθηκευμένα δεδομένα</b>Δεν υπάρχει τίποτα τοπικά σε αυτή τη συσκευή για αυτή την εφαρμογή.');
+        return;
+      }
+      show('ok', '<b>Βρέθηκαν ' + rows.length + ' εγγραφές στη συσκευή</b><ul>' + rows.join('') + '</ul>');
+    });
+  }
+
+  // ------------------------------------------------------------
+  // Διαγραφή
+  // ------------------------------------------------------------
+  var wipeBtn = document.getElementById('wipeBtn');
+  if (wipeBtn) {
+    wipeBtn.addEventListener('click', function () {
+      if (!window.confirm('Διαγραφή όλων των τοπικών δεδομένων και απενεργοποίηση των ειδοποιήσεων;\n\nΤα αγαπημένα, ο δήμος, η διεύθυνση και οι προτιμήσεις θα χαθούν. Οι παραβάσεις και οι πινακίδες παραμένουν.')) return;
+
+      wipeBtn.disabled = true;
+      wipeBtn.style.opacity = '.6';
+
+      (async function () {
+        var done = [];
+        var failed = [];
+
+        // 1. Ακύρωση συνδρομής推送 + διαγραφή από KV
+        try {
+          if ('serviceWorker' in navigator && 'PushManager' in window) {
+            var reg = await navigator.serviceWorker.getRegistration();
+            if (reg) {
+              var sub = await reg.pushManager.getSubscription();
+              if (sub) {
+                var endpoint = sub.endpoint;
+                try {
+                  await fetch(PUSH_WORKER_URL + '/unsubscribe', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ endpoint: endpoint })
+                  });
+                  done.push('Η εγγραφή ειδοποιήσεων διαγράφηκε από τον διακομιστή');
+                } catch (e) {
+                  failed.push('Η διαγραφή στον διακομιστή απέτυχε — θα καθαριστεί αυτόματα στην επόμενη αποστολή');
+                }
+                try { await sub.unsubscribe(); } catch (e) {}
+                done.push('Η συνδρομή ειδοποιήσεων ακυρώθηκε στη συσκευή');
+              }
+            }
+          }
+        } catch (e) {}
+
+        // 2. Τοπικά κλειδιά
+        var removed = 0;
+        allKokKeys().forEach(function (k) {
+          try { localStorage.removeItem(k); removed++; } catch (e) {}
+        });
+        if (removed) done.push('Διαγράφηκαν ' + removed + ' τοπικές ρυθμίσεις και επιλογές');
+
+        try {
+          sessionStorage.removeItem('kok_last_vehicle_plate');
+        } catch (e) {}
+
+        // 3. Ενημέρωση UI εφαρμογής αν είναι ανοιχτή σε άλλη καρτέλα
+        try {
+          if (window.BroadcastChannel) {
+            var bc = new BroadcastChannel('kok-privacy');
+            bc.postMessage({ type: 'wiped' });
+            bc.close();
+          }
+        } catch (e) {}
+
+        var html = '<b>Ολοκληρώθηκε</b><ul>' +
+          done.map(function (d) { return '<li>' + esc(d) + '</li>'; }).join('') +
+          (failed.length ? failed.map(function (f) { return '<li>' + esc(f) + '</li>'; }).join('') : '') +
+          '</ul>' +
+          '<p style="margin:8px 0 0;font-size:13px">Οι παράβασεις, οι πινακίδες και η offline λειτουργία δεν επηρεάστηκαν. Αν είχες ανοιχτή την εφαρμογή, κλείσε και ξανάνοιξέ τη για να εμφανιστούν οι προεπιλογές.</p>';
+
+        show(failed.length ? 'err' : 'ok', html);
+        wipeBtn.disabled = false;
+        wipeBtn.style.opacity = '';
+      })();
+    });
+  }
+
+  // ------------------------------------------------------------
+  // Ενεργή ενότητα στα περιεχόμενα
+  // ------------------------------------------------------------
+  var links = Array.prototype.slice.call(document.querySelectorAll('.toc a'));
+  var sections = links.map(function (a) {
+    return document.querySelector(a.getAttribute('href'));
+  }).filter(Boolean);
+
+  function paint() {
+    var best = null;
+    var bestTop = -Infinity;
+    sections.forEach(function (sec) {
+      var top = sec.getBoundingClientRect().top - 110;
+      if (top <= 0 && top > bestTop) { bestTop = top; best = sec; }
+    });
+    links.forEach(function (a) {
+      a.classList.toggle('on', !!best && a.getAttribute('href') === '#' + best.id);
+    });
+  }
+
+  var ticking = false;
+  window.addEventListener('scroll', function () {
+    if (ticking) return;
+    ticking = true;
+    requestAnimationFrame(function () { paint(); ticking = false; });
+  }, { passive: true });
+  paint();
+})();
+</script>
 
 </body>
 </html>
