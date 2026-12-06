@@ -1,0 +1,29 @@
+name: Data Validation
+
+on:
+  push:
+    paths:
+      - 'data.js'
+      - 'data-version.json'
+      - 'law-meta.json'
+      - 'keywords.js'
+      - 'scenarios.js'
+      - 'signs-data.json'
+      - 'sw.js'
+      - 'index.html'
+      - '.github/scripts/validate.py'
+      - '.github/workflows/validate.yml'
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  validate:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+      - name: Validate data and references
+        run: python3 .github/scripts/validate.py
