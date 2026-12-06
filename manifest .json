@@ -1,0 +1,74 @@
+{
+  "id": "/KOK2025/",
+  "name": "ΚΟΚ Τσέπης",
+  "short_name": "ΚΟΚ Τσέπης",
+  "description": "Κώδικας Οδικής Κυκλοφορίας στην τσέπη σου — αναζήτηση παραβάσεων, προστίμων και κυρώσεων, πινακίδες, κωδικοί ΟΤΑ και πρώτες βοήθειες. Δουλεύει και χωρίς σύνδεση.",
+  "lang": "el",
+  "dir": "ltr",
+  "start_url": "./",
+  "scope": "/KOK2025/",
+  "display": "standalone",
+  "display_override": ["standalone", "minimal-ui"],
+  "orientation": "portrait",
+  "background_color": "#0B1F3A",
+  "theme_color": "#0B1F3A",
+  "categories": ["education", "utilities", "travel"],
+  "prefer_related_applications": false,
+  "icons": [
+    {
+      "src": "icon-192-v2.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "icon-512-v2.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "icon-maskable-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "maskable"
+    }
+  ],
+  "shortcuts": [
+    {
+      "name": "Έκτακτη ανάγκη",
+      "short_name": "Έκτακτο",
+      "description": "Τροχαίο, ΚΑΡΠΑ, AED και άμεση κλήση 166 / 112 / 199",
+      "url": "./?quick=sos",
+      "icons": [{ "src": "icon-192-v2.png", "sizes": "192x192", "type": "image/png" }]
+    },
+    {
+      "name": "Αναζήτηση παράβασης",
+      "short_name": "Αναζήτηση",
+      "description": "Άνοιγμα με τον δείκτη στο πεδίο αναζήτησης",
+      "url": "./?quick=search",
+      "icons": [{ "src": "icon-192-v2.png", "sizes": "192x192", "type": "image/png" }]
+    },
+    {
+      "name": "Αγαπημένα",
+      "short_name": "Αγαπημένα",
+      "description": "Οι παραβάσεις που έχεις σημειώσει με αστέρι",
+      "url": "./?quick=favorites",
+      "icons": [{ "src": "icon-192-v2.png", "sizes": "192x192", "type": "image/png" }]
+    },
+    {
+      "name": "Αλφαβητικό ευρετήριο",
+      "short_name": "Ευρετήριο",
+      "description": "Όλες οι λέξεις-κλειδιά ομαδοποιημένες Α–Ω",
+      "url": "./?quick=index",
+      "icons": [{ "src": "icon-192-v2.png", "sizes": "192x192", "type": "image/png" }]
+    },
+    {
+      "name": "ΟΤΑ και διεύθυνση",
+      "short_name": "ΟΤΑ",
+      "description": "Κωδικός δήμου και σημείο ελέγχου για τη βεβαίωση",
+      "url": "./?quick=ota",
+      "icons": [{ "src": "icon-192-v2.png", "sizes": "192x192", "type": "image/png" }]
+    }
+  ]
+}
