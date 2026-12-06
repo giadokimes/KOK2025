@@ -28,6 +28,7 @@ const CORE_URLS = [
   './ui.js',
   './push.js',
   './law-and-push-ui.js',
+  './quick-actions.js',
   './vehicle-check.js',
   './first-aid.js',
   './privacy.html',
