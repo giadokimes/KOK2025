@@ -1,5 +1,5 @@
 // ============================================================
-// sw.js — Service Worker (kok-v48)
+// sw.js — Service Worker (kok-v49)
 // Core precache + πινακίδες SVG offline + push notifications.
 // Οι κλήσεις σε geocoding/OpenCar ΔΕΝ περνούν από την cache.
 // ============================================================
