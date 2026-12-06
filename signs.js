@@ -1,7 +1,10 @@
 // ============================================================
-// signs.js – ΠΙΝΑΚΙΔΕΣ
+// signs.js – ΠΙΝΑΚΙΔΕΣ (v27.2)
+// Η λογική ανίχνευσης (findSignImage / replaceSignCodes /
+// extractSignRefs / renderSignIconsRow / stripSignCodesForDisplay)
+// παραμένει ΑΠΑΡΑΛΛΑΚΤΗ. Αλλαγές μόνο στις περιγραφές και στο
+// ασφαλές άνοιγμα/κλείσιμο του modal.
 // ============================================================
-
 var signImageMap = {};
 
 const signDescriptions = {
@@ -25,18 +28,18 @@ const signDescriptions = {
     'Ρ-18': 'Απαγόρευση εισόδου σε γεωργικά μηχανήματα',
     'Ρ-19': 'Απαγόρευση εισόδου σε όλα τα μηχανοκίνητα οχήματα',
     'Ρ-20': 'Απαγόρευση εισόδου σε όλα τα οχήματα (και ζωήλατα)',
-    'Ρ-21': 'Μέγιστο επιτρεπόμενο πλάτος 2 μέτρα',
-    'Ρ-22': 'Μέγιστο επιτρεπόμενο ύψος 3,5 μέτρα',
-    'Ρ-23': 'Μέγιστο μικτό βάρος 5 τόνοι',
-    'Ρ-24': 'Μέγιστο βάρος ανά άξονα 2 τόνοι',
-    'Ρ-25': 'Μέγιστο επιτρεπόμενο μήκος 10 μέτρα',
-    'Ρ-26': 'Ελάχιστη απόσταση μεταξύ οχημάτων 70 μέτρα',
+    'Ρ-21': 'Μέγιστο επιτρεπόμενο πλάτος — η τιμή αναγράφεται στην πινακίδα',
+    'Ρ-22': 'Μέγιστο επιτρεπόμενο ύψος — η τιμή αναγράφεται στην πινακίδα',
+    'Ρ-23': 'Μέγιστο επιτρεπόμενο μικτό βάρος — η τιμή αναγράφεται στην πινακίδα',
+    'Ρ-24': 'Μέγιστο επιτρεπόμενο βάρος ανά άξονα — η τιμή αναγράφεται στην πινακίδα',
+    'Ρ-25': 'Μέγιστο επιτρεπόμενο μήκος — η τιμή αναγράφεται στην πινακίδα',
+    'Ρ-26': 'Ελάχιστη υποχρεωτική απόσταση μεταξύ οχημάτων — η τιμή αναγράφεται στην πινακίδα',
     'Ρ-27': 'Απαγόρευση αριστερής στροφής',
     'Ρ-28': 'Απαγόρευση δεξιάς στροφής',
     'Ρ-29': 'Απαγόρευση αναστροφής (στροφή 180°)',
     'Ρ-30': 'Απαγόρευση προσπέρασης',
     'Ρ-31': 'Απαγόρευση προσπέρασης για επαγγελματικά οχήματα',
-    'Ρ-32': 'Ανώτατο όριο ταχύτητας 50 χλμ/ώ',
+    'Ρ-32': 'Ανώτατο όριο ταχύτητας — η τιμή αναγράφεται στην πινακίδα',
     'Ρ-33': 'Απαγόρευση χρήσης ηχητικών οργάνων',
     'Ρ-34': 'Υποχρεωτική στάση σε τελωνειακό έλεγχο',
     'Ρ-35': 'Υποχρεωτική στάση σε σταθμό διοδίων',
@@ -66,7 +69,7 @@ const signDescriptions = {
     'Ρ-54': 'Ποδηλατόδρομος',
     'Ρ-55': 'Πεζόδρομος',
     'Ρ-56': 'Ιππευτική διαδρομή',
-    'Ρ-57': 'Ελάχιστο όριο ταχύτητας 30 χλμ/ώ',
+    'Ρ-57': 'Ελάχιστο όριο ταχύτητας — η τιμή αναγράφεται στην πινακίδα',
     'Ρ-58': 'Πέρας ελάχιστου ορίου ταχύτητας',
     'Ρ-59': 'Υποχρεωτική χρήση αλυσίδων χιονιού',
     'Ρ-60': 'Είσοδος σε ζώνη ελέγχου ταχύτητας',
@@ -76,20 +79,28 @@ const signDescriptions = {
     'Ρ-64': 'Απαγόρευση εισόδου σε οχήματα με επικίνδυνα εμπορεύματα',
     'Ρ-65': 'Κοινόχρηστη διαδρομή ποδηλάτων-πεζών (ποδήλατα αριστερά)',
     'Ρ-66': 'Κοινόχρηστη διαδρομή ποδηλάτων-πεζών',
+    'Ρ-66α': 'Παραλλαγή κοινόχρηστης διαδρομής ποδηλάτων-πεζών (ΜΗ ΕΠΙΒΕΒΑΙΩΜΕΝΟ)',
     'Ρ-67': 'Λωρίδα λεωφορείων/τρόλεϊ',
+    'Ρ-67α': 'Παραλλαγή λωρίδας λεωφορείων/τρόλεϊ (ΜΗ ΕΠΙΒΕΒΑΙΩΜΕΝΟ)',
     'Ρ-68': 'Πέρας λωρίδας λεωφορείων/τρόλεϊ',
     'Ρ-69': 'Χώρος στάθμευσης για κατόχους κάρτας',
     'Ρ-70': 'Χώρος στάθμευσης ΤΑΞΙ',
     'Ρ-71': 'Χώρος στάθμευσης ΑμεΑ (οδηγών)',
     'Ρ-72': 'Χώρος στάθμευσης για συγκεκριμένο όχημα ΑμεΑ',
     'Ρ-73α': 'Οχήματα με ρυπογόνα υλικά: στροφή αριστερά',
-    'Ρ-73δ': 'Οχήματα με ρπογόνα υλικά: στροφή δεξιά',
+    'Ρ-73δ': 'Οχήματα με ρυπογόνα υλικά: στροφή δεξιά',
     'Ρ-74α': 'Χώρος στάθμευσης για φόρτιση ηλεκτρικών (αριστερός) (ΜΗ ΕΠΙΒΕΒΑΙΩΜΕΝΟ)',
     'Ρ-74δ': 'Χώρος στάθμευσης για φόρτιση ηλεκτρικών (δεξιός) (ΜΗ ΕΠΙΒΕΒΑΙΩΜΕΝΟ)',
     'Ρ-75': 'Ειδικοί χώροι στάθμευσης (ΜΗ ΕΠΙΒΕΒΑΙΩΜΕΝΟ)',
     'Ρ-76': 'Έναρξη απαγόρευσης στάσης και στάθμευσης (ΜΗ ΕΠΙΒΕΒΑΙΩΜΕΝΟ)',
     'Ρ-77': 'Λήξη απαγόρευσης στάσης και στάθμευσης (ΜΗ ΕΠΙΒΕΒΑΙΩΜΕΝΟ)'
 };
+
+// Πινακίδες των οποίων η αριθμητική τιμή ΔΕΝ είναι σταθερή:
+// αναγράφεται στην ίδια την πινακίδα και πρέπει να διαβάζεται επιτόπου.
+const SIGN_VARIABLE_VALUE = new Set([
+    'Ρ-21', 'Ρ-22', 'Ρ-23', 'Ρ-24', 'Ρ-25', 'Ρ-26', 'Ρ-32', 'Ρ-57'
+]);
 
 // ============================================================
 // Αναζήτηση πινακίδας στο signImageMap, δοκιμάζοντας ΟΛΟΥΣ
@@ -120,7 +131,7 @@ function findSignImage(prefix, number) {
 
 function replaceSignCodes(text, violationId) {
     if (!text) return text;
-    return text.replace(/([ΡP])-([\dαβδ]+)/g, function(match, prefix, number) {
+    return text.replace(/([ΡP])-([\dαβδ]+)/g, function (match, prefix, number) {
         const found = findSignImage(prefix, number);
         if (found) {
             return `<img src="${found.url}" class="sign-img" alt="${found.code}" title="${found.code}" loading="lazy" onclick="openSignModal('${found.url}', '${found.code}', ${violationId})">`;
@@ -156,7 +167,7 @@ function extractSignRefs(text) {
 function renderSignIconsRow(text, violationId) {
     const refs = extractSignRefs(text);
     if (!refs.length) return '';
-    const chips = refs.map(function(r) {
+    const chips = refs.map(function (r) {
         if (r.url) {
             return `<img src="${r.url}" class="sign-img" alt="${r.code}" title="${r.code}" loading="lazy" onclick="openSignModal('${r.url}', '${r.code}', ${violationId})">`;
         }
@@ -193,11 +204,45 @@ function stripSignCodesForDisplay(text) {
     return out || text;
 }
 
+// ============================================================
+// MODAL — ασφαλές άνοιγμα/κλείσιμο, συνεργάζεται με τον
+// διαχειριστή επιπέδων του app.js (syncModalLock).
+// ============================================================
+function signEscape(s) {
+    return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) {
+        return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c];
+    });
+}
+
+function signSyncLock() {
+    if (typeof window.syncModalLock === 'function') window.syncModalLock();
+}
+
+function signIsOpen() {
+    const modal = document.getElementById('signModal');
+    if (!modal) return false;
+    const d = modal.style.display;
+    return d === 'flex' || d === 'block';
+}
+
+function signFineText(violation) {
+    const halfApplied = (typeof isHalfApplied === 'function') && isHalfApplied(violation);
+    const value = (typeof effectiveFine === 'function') ? effectiveFine(violation) : violation.fine;
+    const shown = (typeof formatFine === 'function')
+        ? formatFine(value)
+        : (typeof value === 'number' ? value + '€' : value);
+    if (halfApplied && typeof violation.fine === 'number') {
+        return shown + ' (ήμισυ από ' + violation.fine + '€ — 38§11)';
+    }
+    return shown;
+}
+
 function openSignModal(imgSrc, signCode, violationId) {
     const modal = document.getElementById('signModal');
     const modalImg = document.getElementById('modalSignImg');
     const modalName = document.getElementById('modalSignName');
     const modalDetails = document.getElementById('modalSignDetails');
+    if (!modal || !modalImg || !modalName || !modalDetails) return;
 
     modalImg.src = imgSrc;
     modalImg.alt = signCode;
@@ -205,39 +250,71 @@ function openSignModal(imgSrc, signCode, violationId) {
     const rawDescription = signDescriptions[signCode] || signCode;
     const isUnverified = rawDescription.includes('ΜΗ ΕΠΙΒΕΒΑΙΩΜΕΝΟ');
     const description = rawDescription.replace(' (ΜΗ ΕΠΙΒΕΒΑΙΩΜΕΝΟ)', '');
-    const warningHtml = isUnverified
-        ? '<div class="sign-unverified-warning">' + icon('alertTriangle', 'icon-svg icon-inline') + ' Η περιγραφή αυτής της πινακίδας δεν έχει ακόμη επιβεβαιωθεί με επίσημη πηγή — έλεγξέ την πριν τη χρησιμοποιήσεις.</div>'
-        : '';
-    const violation = data.find(v => v.id === violationId);
+
+    const warnIcon = (typeof icon === 'function') ? icon('alertTriangle', 'icon-svg icon-inline') : '';
+    let noticeHtml = '';
+    if (isUnverified) {
+        noticeHtml += '<div class="sign-unverified-warning">' + warnIcon +
+            ' Η περιγραφή αυτής της πινακίδας δεν έχει ακόμη επιβεβαιωθεί με επίσημη πηγή — έλεγξέ την πριν τη χρησιμοποιήσεις.</div>';
+    }
+    if (SIGN_VARIABLE_VALUE.has(signCode)) {
+        noticeHtml += '<div class="sign-unverified-warning">' + warnIcon +
+            ' Η αριθμητική τιμή δεν είναι σταθερή: αναγράφεται στην ίδια την πινακίδα. Διάβασέ την επιτόπου πριν τη βεβαίωση.</div>';
+    }
+
+    const violation = (typeof data !== 'undefined' && Array.isArray(data))
+        ? data.find(function (v) { return v.id === violationId; })
+        : null;
+
+    modalName.textContent = signCode + ' – ' + description;
+
     if (violation) {
-        modalName.textContent = signCode + ' – ' + description;
-        let details = '';
-        if (violation.fine) details += 'Πρόστιμο: ' + formatFine(violation.fine);
+        const parts = [];
+        if (violation.fine !== undefined && violation.fine !== null && violation.fine !== '') {
+            parts.push('Πρόστιμο: ' + signFineText(violation));
+        }
         if (violation.suspend && violation.suspend !== '-') {
-            if (details) details += ' | ';
-            details += 'Κύρωση: ' + violation.suspend;
+            parts.push('Κύρωση: ' + violation.suspend);
         }
         if (violation.points > 0) {
-            if (details) details += ' | ';
-            details += 'Βαθμοί ΣΕΣΟ: ' + violation.points;
+            parts.push('Βαθμοί ΣΕΣΟ: ' + violation.points);
         }
-        modalDetails.innerHTML = warningHtml + '<div>' + (details || 'Δεν υπάρχουν διαθέσιμες πληροφορίες ποινών.') + '</div>';
+        const body = parts.length
+            ? parts.map(signEscape).join(' | ')
+            : 'Δεν υπάρχουν διαθέσιμες πληροφορίες ποινών.';
+        modalDetails.innerHTML = noticeHtml + '<div>' + body + '</div>';
     } else {
-        modalName.textContent = signCode + ' – ' + description;
-        modalDetails.innerHTML = warningHtml + '<div>Πινακίδα χωρίς αντιστοιχισμένη παράβαση.</div>';
+        modalDetails.innerHTML = noticeHtml + '<div>Πινακίδα χωρίς αντιστοιχισμένη παράβαση.</div>';
     }
 
     modal.style.display = 'flex';
+    document.body.classList.add('modal-open');
+    signSyncLock();
 }
 
 function closeSignModal() {
-    document.getElementById('signModal').style.display = 'none';
+    if (!signIsOpen()) return;
+    const modal = document.getElementById('signModal');
+    modal.style.display = 'none';
+    signSyncLock();
 }
 
-document.addEventListener('keydown', (e) => {
-    if (e.key === 'Escape') closeSignModal();
+document.addEventListener('keydown', function (e) {
+    if (e.key === 'Escape' && signIsOpen()) closeSignModal();
 });
 
-document.getElementById('signModal').addEventListener('click', (e) => {
-    if (e.target === e.currentTarget) closeSignModal();
-});
+(function bindSignBackdrop() {
+    const modal = document.getElementById('signModal');
+    if (!modal) return;
+    modal.addEventListener('click', function (e) {
+        if (e.target === e.currentTarget) closeSignModal();
+    });
+})();
+
+window.findSignImage = findSignImage;
+window.replaceSignCodes = replaceSignCodes;
+window.extractSignRefs = extractSignRefs;
+window.renderSignIconsRow = renderSignIconsRow;
+window.stripSignCodesForDisplay = stripSignCodesForDisplay;
+window.openSignModal = openSignModal;
+window.closeSignModal = closeSignModal;
