@@ -4,7 +4,7 @@
 // Οι κλήσεις σε geocoding/OpenCar ΔΕΝ περνούν από την cache.
 // ============================================================
 
-const CACHE_VERSION = 'kok-v50';
+const CACHE_VERSION = 'kok-v51';
 const RUNTIME_CACHE = CACHE_VERSION + '-rt';
 const MAX_RUNTIME_ENTRIES = 80;
 
