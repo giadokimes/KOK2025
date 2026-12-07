@@ -4,7 +4,7 @@
 // Οι κλήσεις σε geocoding/OpenCar ΔΕΝ περνούν από την cache.
 // ============================================================
 
-const CACHE_VERSION = 'kok-v48';
+const CACHE_VERSION = 'kok-v50';
 const RUNTIME_CACHE = CACHE_VERSION + '-rt';
 const MAX_RUNTIME_ENTRIES = 80;
 
@@ -29,6 +29,7 @@ const CORE_URLS = [
   './push.js',
   './law-and-push-ui.js',
   './quick-actions.js',
+  './recidivism.js',
   './vehicle-check.js',
   './first-aid.js',
   './privacy.html',
