@@ -30,6 +30,7 @@ const CORE_URLS = [
   './law-and-push-ui.js',
   './quick-actions.js',
   './recidivism.js',
+  './sanction-calc.js',
   './vehicle-check.js',
   './first-aid.js',
   './privacy.html',
