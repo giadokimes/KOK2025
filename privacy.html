@@ -231,6 +231,7 @@ tr:nth-child(even) td{background:#FAFCFE}
           </tbody>
         </table>
       </div>
+            <div class="note warn"><b>Προαιρετικό ημερολόγιο βεβαιώσεων</b>Αν ενεργοποιήσεις το «Ημερολόγιο βεβαιώσεων» από το μενού «Περισσότερα», οι βεβαιώσεις που καταχωρείς <strong>με δική σου ενέργεια</strong> αποθηκεύονται τοπικά (<code>kok_ledger_v1</code>): ημερομηνία, σημείο ελέγχου, δήμος, όχημα, παραβάσεις, ποσά και η σημείωση που γράφεις. Δεν αποστέλλονται πουθενά και δεν υπάρχει αυτόματη καταγραφή. Διαγράφονται μία-μία ή όλες από το ίδιο το ημερολόγιο, ή με τη διαγραφή όλων των δεδομένων παρακάτω. Αν δεν το ενεργοποιήσεις, δεν τηρείται κανένα ιστορικό.</div>
       <p>Τα δεδομένα αυτά <strong>παραμένουν στη συσκευή</strong> και δεν αποστέλλονται πουθενά. Διαγράφονται από την ενότητα 7 παρακάτω ή από τις ρυθμίσεις του browser.</p>
     </section>
 
@@ -359,10 +360,12 @@ tr:nth-child(even) td{background:#FAFCFE}
   'use strict';
 
   var PUSH_WORKER_URL = 'https://kok-push.sinoriakos.workers.dev'.replace(/\/+$/, '');
-  var KEYS = [
+    var KEYS = [
     'kok_favorites', 'kok_selected_ota', 'kok_last_address', 'kok_vehicle',
-    'kok_dark_mode', 'kok_push_enabled', 'kok_lastSeenVersion'
+    'kok_dark_mode', 'kok_push_enabled', 'kok_lastSeenVersion',
+    'kok_ledger_v1', 'kok_ledger_enabled', 'kok_service_favs'
   ];
+  
   var LABELS = {
     kok_favorites: 'Αγαπημένες παραβάσεις',
     kok_selected_ota: 'Επιλεγμένος δήμος (ΟΤΑ)',
