@@ -35,6 +35,13 @@
     }
   ],
   "shortcuts": [
+        {
+      "name": "Κέντρο βάρδιας",
+      "short_name": "Βάρδια",
+      "description": "Κατάσταση, εργαλεία, σημερινή κίνηση και επείγουσες προθεσμίες",
+      "url": "./?quick=home",
+      "icons": [{ "src": "icon-192-v2.png", "sizes": "192x192", "type": "image/png" }]
+    },
     {
       "name": "Έκτακτη ανάγκη",
       "short_name": "Έκτακτο",
