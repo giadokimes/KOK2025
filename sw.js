@@ -1,10 +1,10 @@
 // ============================================================
-// sw.js — Service Worker (kok-v58)
+// sw.js — Service Worker (kok-v59)
 // Core precache + πινακίδες SVG offline + push notifications.
 // Οι κλήσεις σε geocoding/OpenCar ΔΕΝ περνούν από την cache.
 // ============================================================
 
-const CACHE_VERSION = 'kok-v58';
+const CACHE_VERSION = 'kok-v59';
 const RUNTIME_CACHE = CACHE_VERSION + '-rt';
 const MAX_RUNTIME_ENTRIES = 80;
 
@@ -36,6 +36,7 @@ const CORE_URLS = [
   './ledger.js',
   './docket.js',
   './dashboard.js',
+  './layout.js',
   './push-doctor.js',
   './vehicle-check.js',
   './first-aid.js',
