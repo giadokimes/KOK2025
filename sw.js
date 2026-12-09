@@ -1,10 +1,11 @@
 // ============================================================
-// sw.js — Service Worker (kok-v59)
+// sw.js — Service Worker (kok-v60)
 // Core precache + πινακίδες SVG offline + push notifications.
+// Το push-doctor.js αφαιρέθηκε: η διάγνωση ζει μέσα στο push.js.
 // Οι κλήσεις σε geocoding/OpenCar ΔΕΝ περνούν από την cache.
 // ============================================================
 
-const CACHE_VERSION = 'kok-v59';
+const CACHE_VERSION = 'kok-v60';
 const RUNTIME_CACHE = CACHE_VERSION + '-rt';
 const MAX_RUNTIME_ENTRIES = 80;
 
@@ -37,7 +38,6 @@ const CORE_URLS = [
   './docket.js',
   './dashboard.js',
   './layout.js',
-  './push-doctor.js',
   './vehicle-check.js',
   './first-aid.js',
   './privacy.html',
@@ -57,8 +57,6 @@ const CORE_URLS = [
 
 // ------------------------------------------------------------
 // INSTALL — core + όλες οι πινακίδες από το signs-data.json
-// Τα cpr-card.png / aed-card.png (3 MB) δεν χρησιμοποιούνται πλέον:
-// το first-aid.js σχεδιάζει τις κάρτες με SVG.
 // ------------------------------------------------------------
 async function precacheSigns(cache) {
   try {
@@ -103,7 +101,6 @@ self.addEventListener('activate', function (event) {
   })());
 });
 
-// Το ui.js στέλνει SKIP_WAITING όταν εντοπίσει νέα έκδοση.
 self.addEventListener('message', function (event) {
   const data = event.data;
   if (data && (data.type === 'SKIP_WAITING' || data === 'skipWaiting')) {
@@ -112,7 +109,7 @@ self.addEventListener('message', function (event) {
 });
 
 // ------------------------------------------------------------
-// RUNTIME CACHE — με όριο, για να μη μεγαλώνει απεριόριστα
+// RUNTIME CACHE — με όριο
 // ------------------------------------------------------------
 async function trimRuntime() {
   try {
@@ -132,9 +129,6 @@ self.addEventListener('fetch', function (event) {
   if (event.request.method !== 'GET') return;
 
   const url = new URL(event.request.url);
-
-  // Μόνο same-origin. Οι κλήσεις σε geocoding/OpenCar δεν αποθηκεύονται,
-  // ώστε να μη μένει ιστορικό συντεταγμένων στη συσκευή.
   if (url.origin !== self.location.origin) return;
 
   const path = url.pathname.toLowerCase();
@@ -191,7 +185,7 @@ self.addEventListener('fetch', function (event) {
 });
 
 // ------------------------------------------------------------
-// PUSH — ειδοποιήσεις νομοθεσίας
+// PUSH
 // ------------------------------------------------------------
 self.addEventListener('push', function (event) {
   let d = {};
