@@ -1,26 +1,29 @@
 // ============================================================
-// layout.js — Διάταξη δρόμου (v1)
-// Μία γραμμή κατάστασης αντί τριών μπάνερ · SOS πάντα ορατό ·
-// κάρτα με άρθρο/ποσό/αφαιρέσεις χωρίς tap · αντιγραφή αντί PDF.
-// Δεν πειράζει data.js, styles.css ή τα modals.
+// layout.js — Διάταξη δρόμου (v3)
+// Συνεργάζεται με το υπάρχον styles.css (v25.2): χρησιμοποιεί τα
+// δικά του CSS variables, δεν το αντικαθιστά, δεν το ξαναγράφει.
+// SOS + Πρώτες Βοήθειες πάντα ορατά · άρθρο/ποσό/αφαιρέσεις χωρίς
+// tap · αντιγραφή αντί εκτύπωσης · χωρίς βρόχο observer στο footer.
 // ============================================================
 
 (function () {
     'use strict';
 
     const VEH = {
-        car:   { short: 'ΙΧ',       full: 'Επιβατικό Ι.Χ.' },
-        moto:  { short: 'Μοτο',     full: 'Μοτοσικλέτα / Μοτοποδήλατο' },
-        truck: { short: 'Φορτηγό',  full: 'Φορτηγό' },
-        epho:  { short: 'ΕΠΗΟ',     full: 'ΕΠΗΟ' }
+        car:   { short: 'ΙΧ',      full: 'Επιβατικό Ι.Χ.' },
+        moto:  { short: 'Μοτο',    full: 'Μοτοσικλέτα / Μοτοποδήλατο' },
+        truck: { short: 'Φορτηγό', full: 'Φορτηγό' },
+        epho:  { short: 'ΕΠΗΟ',    full: 'ΕΠΗΟ' }
     };
 
-    let built = false;
+    const SVG_COPY = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="9" y="9" width="12" height="12" rx="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>';
+
     let els = null;
     let vehOpen = false;
+    let built = false;
 
     // ------------------------------------------------------------
-    // HELPERS — δουλεύουν και με παλιό app.js
+    // ΒΟΗΘΗΤΙΚΑ — γράφουν στο DOM μόνο όταν αλλάζει κάτι
     // ------------------------------------------------------------
     function esc(s) {
         return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) {
@@ -31,6 +34,24 @@
         if (typeof n !== 'number') return String(n == null ? '' : n);
         return (Math.round(n * 100) / 100).toLocaleString('el-GR', { maximumFractionDigits: 2 }) + '€';
     }
+    function setHtml(el, html) {
+        if (!el || el.__klHtml === html) return;
+        el.__klHtml = html;
+        el.innerHTML = html;
+    }
+    function setTxt(el, txt) {
+        if (!el || el.__klTxt === txt) return;
+        el.__klTxt = txt;
+        el.textContent = txt;
+    }
+    function setAttr(el, name, val) {
+        if (!el) return;
+        const k = '__klA_' + name;
+        if (el[k] === val) return;
+        el[k] = val;
+        el.setAttribute(name, val);
+    }
+
     function vehicle() {
         try { if (typeof currentVehicle !== 'undefined' && VEH[currentVehicle]) return currentVehicle; } catch (e) {}
         try { const v = localStorage.getItem('kok_vehicle'); if (VEH[v]) return v; } catch (e) {}
@@ -70,7 +91,6 @@
         });
         return out;
     }
-
     function halfOn(v) {
         if (typeof window.isHalfApplied === 'function') return window.isHalfApplied(v);
         return vehicle() === 'moto' && v && v.half === true && typeof v.fine === 'number';
@@ -92,9 +112,6 @@
         }
         return t;
     }
-    function ic(name, cls) {
-        return (typeof window.icon === 'function') ? window.icon(name, cls || 'icon-svg') : '';
-    }
     function selection() {
         try {
             if (typeof data === 'undefined' || !Array.isArray(data)) return [];
@@ -113,86 +130,94 @@
     }
 
     // ------------------------------------------------------------
-    // STYLES
+    // STYLES — συμπληρωματικά, πάνω στα υπάρχοντα variables
     // ------------------------------------------------------------
     function styles() {
         if (document.getElementById('klStyles')) return;
         const s = document.createElement('style');
         s.id = 'klStyles';
         s.textContent = [
-            /* Απόκρυψη όσων αντικαθίστανται */
             'body.kl-on .emergency-bar{display:none!important}',
             'body.kl-on #lpWrap{display:none!important}',
             'body.kl-on #kokVehicleBar{display:none!important}',
             'body.kl-on .ota-section-toggle{display:none!important}',
-            'body.kl-on .sort-wrapper{margin-top:6px}',
+            'body.kl-on .ota-section:not(.open) ~ .ota-card{display:none!important}',
 
-            /* Γραμμή κατάστασης */
-            '.kl-bar{display:flex;align-items:center;gap:6px;margin:8px 12px 0;padding:6px 8px;background:linear-gradient(115deg,#0B1F3A,#173257);border:1px solid rgba(217,179,108,.4);border-radius:13px;box-shadow:0 3px 12px rgba(11,31,58,.18)}',
-            '.kl-veh{flex:0 0 auto;height:32px;padding:0 10px;border-radius:9px;border:1.5px solid rgba(217,179,108,.55);background:rgba(217,179,108,.16);color:#F0D9A8;font:inherit;font-size:12px;font-weight:800;cursor:pointer;white-space:nowrap}',
+            '.kl-bar{margin:8px 12px 0;padding:8px;background:linear-gradient(118deg,#0B1F3A,#173257 62%,#2A2145);border:1px solid rgba(217,179,108,.42);border-radius:14px;box-shadow:0 3px 14px rgba(11,31,58,.22);max-width:776px}',
+            '@media(min-width:800px){.kl-bar{margin-left:auto;margin-right:auto}}',
+            '.kl-row{display:flex;align-items:center;gap:6px}',
+            '.kl-veh{flex:0 0 auto;height:36px;padding:0 12px;border-radius:10px;border:1.5px solid rgba(217,179,108,.6);background:rgba(217,179,108,.18);color:#F0D9A8;font:inherit;font-size:13px;font-weight:800;cursor:pointer;white-space:nowrap;touch-action:manipulation}',
             '.kl-veh:active{transform:scale(.95)}',
-            '.kl-place{flex:1;min-width:0;height:32px;padding:0 8px;border-radius:9px;border:0;background:transparent;color:#DCE7F5;font:inherit;font-size:12px;font-weight:700;cursor:pointer;text-align:left;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}',
+            '.kl-place{flex:1;min-width:0;height:36px;padding:0 10px;border-radius:10px;border:0;background:rgba(255,255,255,.07);color:#DCE7F5;font:inherit;font-size:12.5px;font-weight:700;cursor:pointer;text-align:left;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;touch-action:manipulation}',
             '.kl-place b{color:#fff;font-weight:800}',
             '.kl-place .miss{color:#FCD34D}',
             '.kl-place .ok{color:#86EFAC}',
-            '.kl-sos{flex:0 0 auto;display:flex;gap:3px}',
-            '.kl-sos a{display:inline-flex;align-items:center;justify-content:center;width:34px;height:32px;border-radius:8px;background:#DC2626;color:#fff;font-size:11.5px;font-weight:900;text-decoration:none;letter-spacing:-.3px}',
-            '.kl-sos a.b{background:#fff;color:#B91C1C}',
-            '.kl-sos a.c{background:#D97706}',
-            '.kl-sos a:active{transform:scale(.93)}',
+            '#klPfSlot{flex:0 0 auto;display:flex;align-items:center}',
+            '#klPfSlot #pfBadge{margin:0;font-size:10px;padding:4px 8px}',
 
-            /* Popover οχήματος */
-            '.kl-vpop{position:absolute;z-index:9990;background:#fff;border:1.5px solid #D9B36C;border-radius:12px;padding:5px;box-shadow:0 10px 30px rgba(11,31,58,.3);display:none}',
+            '.kl-sos{display:flex;gap:5px;margin-top:7px}',
+            '.kl-call{flex:1 1 0;min-width:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:1px;min-height:52px;border-radius:12px;text-decoration:none;touch-action:manipulation;border:2px solid transparent;cursor:pointer;font:inherit;padding:0 2px}',
+            '.kl-call b{font-size:21px;font-weight:900;line-height:1;letter-spacing:.4px}',
+            '.kl-call span{font-size:8.5px;font-weight:800;letter-spacing:.6px;line-height:1;opacity:.94}',
+            '.kl-call:active{transform:scale(.96)}',
+            '.kl-call.c166{background:#DC2626;color:#fff;border-color:rgba(255,255,255,.34)}',
+            '.kl-call.c112{background:#fff;color:#B91C1C;border-color:#DC2626}',
+            '.kl-call.c199{background:#D97706;color:#fff;border-color:rgba(255,255,255,.34)}',
+            '.kl-call.aid{background:#1E5AA8;color:#fff;border-color:rgba(255,255,255,.34)}',
+            '.kl-call.aid b{font-size:19px}',
+
+            '.kl-vpop{position:absolute;z-index:9990;background:var(--bg2,#fff);border:1.5px solid var(--gold,#D9B36C);border-radius:12px;padding:5px;box-shadow:0 12px 32px rgba(11,31,58,.34);display:none}',
             '.kl-vpop.on{display:block}',
-            '.kl-vpop button{display:block;width:100%;min-height:42px;padding:0 14px;border:0;border-radius:8px;background:transparent;color:#0B1F3A;font:inherit;font-size:13px;font-weight:700;cursor:pointer;text-align:left;white-space:nowrap}',
-            '.kl-vpop button:hover{background:#FFF7E6}',
+            '.kl-vpop button{display:block;width:100%;min-height:48px;padding:0 16px;border:0;border-radius:9px;background:transparent;color:var(--text,#0B1F3A);font:inherit;font-size:13.5px;font-weight:700;cursor:pointer;text-align:left;white-space:nowrap;touch-action:manipulation}',
+            '.kl-vpop button:hover{background:var(--surface2,rgba(0,0,0,.04))}',
             '.kl-vpop button.on{background:#0B1F3A;color:#fff}',
 
-            /* Κάρτα */
-            'body.kl-on .violation-card{padding:0;border-left-width:4px}',
+            'body.kl-on .violation-card{padding:0}',
             'body.kl-on .card-top{display:none!important}',
             'body.kl-on .card-expand-toggle{display:none!important}',
-            '.kl-c{padding:11px 12px}',
+            '.kl-c{padding:11px 13px 10px}',
             '.kl-r1{display:flex;align-items:flex-start;gap:10px}',
-            '.kl-t{flex:1;min-width:0;font-size:14.5px;font-weight:700;line-height:1.3;color:var(--text,#0F172A)}',
-            '.kl-f{flex:0 0 auto;text-align:right;font-size:23px;font-weight:900;line-height:1;font-variant-numeric:tabular-nums;white-space:nowrap}',
-            '.kl-f s{display:block;font-size:12px;font-weight:600;color:#94A3B8;margin-top:3px}',
-            '.kl-r2{display:flex;align-items:baseline;gap:8px;margin-top:5px}',
-            '.kl-a{font-family:ui-monospace,Menlo,Consolas,monospace;font-size:11.5px;font-weight:700;color:#3D5A80}',
+            '.kl-t{flex:1;min-width:0;font-size:14.5px;font-weight:700;line-height:1.3;color:var(--text,#0F172A);letter-spacing:-.01em}',
+            '.kl-f{flex:0 0 auto;text-align:right;font-size:24px;font-weight:900;line-height:1;font-variant-numeric:tabular-nums;white-space:nowrap;letter-spacing:-.02em}',
+            '.kl-f s{display:block;font-size:12px;font-weight:600;color:var(--muted,#94A3B8);margin-top:3px}',
+            '.kl-r2{display:flex;align-items:baseline;gap:8px;margin-top:6px}',
+            '.kl-a{font-family:ui-monospace,Menlo,Consolas,monospace;font-size:11.5px;font-weight:700;color:var(--blue,#1E5AA8)}',
             'body.dark .kl-a{color:#9FB6D4}',
-            '.kl-sev{margin-left:auto;font-size:9.5px;font-weight:800;letter-spacing:.4px;padding:2px 7px;border-radius:5px;background:#EEF3F9;color:#42536B;white-space:nowrap}',
-            'body.dark .kl-sev{background:#24406B;color:#C9D9EE}',
-            '.kl-r3{margin-top:6px;font-size:12.5px;font-weight:600;line-height:1.4;color:#42536B}',
-            'body.dark .kl-r3{color:#A9C0DC}',
-            '.kl-r3 .none{color:#16A34A}',
-            '.kl-r3 .life{color:#DC2626;font-weight:800}',
-            '.kl-r4{display:flex;align-items:center;gap:6px;margin-top:9px}',
+            '.kl-sev{margin-left:auto;font-size:9.5px;font-weight:800;letter-spacing:.4px;padding:2px 7px;border-radius:5px;background:var(--surface2,rgba(0,0,0,.04));border:1px solid var(--border,rgba(0,0,0,.08));color:var(--text2,#42536B);white-space:nowrap}',
+            '.kl-r3{margin-top:5px;font-size:12.5px;font-weight:600;line-height:1.4;color:var(--text2,#42536B)}',
+            '.kl-r3 .none{color:#15803D}',
+            'body.dark .kl-r3 .none{color:#4ADE80}',
+            '.kl-r3 .life{color:var(--red,#DC2626);font-weight:800}',
+            '.kl-flags{display:flex;gap:5px;flex-wrap:wrap;margin-top:7px}',
             '.kl-crim{font-size:9px;font-weight:900;letter-spacing:.6px;padding:3px 7px;border-radius:5px;background:#7F1D1D;color:#fff}',
             '.kl-half{font-size:9px;font-weight:800;letter-spacing:.4px;padding:3px 7px;border-radius:5px;background:#16A34A;color:#fff}',
-            '.kl-sp{flex:1}',
-            '.kl-b{width:34px;height:34px;border-radius:9px;border:1.5px solid #DCE4EE;background:#F4F7FB;color:#42536B;font-size:14px;cursor:pointer;display:grid;place-items:center;padding:0}',
-            'body.dark .kl-b{background:#24406B;border-color:#3A5580;color:#C9D9EE}',
-            '.kl-b:active{transform:scale(.93)}',
-            '.kl-b.copy{background:linear-gradient(135deg,#D9B36C,#A8762F);border-color:#A8762F;color:#0B1F3A}',
-            '.kl-b.on{background:#FFF3D6;border-color:#D9B36C;color:#B8860B}',
-            '.kl-b.sel{background:#0B1F3A;border-color:#0B1F3A;color:#fff}',
-            '.kl-b svg{width:15px;height:15px}',
-            '.kl-exp{border-top:1px solid #E2E8F0;margin-top:10px;padding-top:10px}',
-            'body.dark .kl-exp{border-top-color:#2A4468}',
+            '.kl-r4{display:flex;align-items:center;gap:6px;margin-top:9px}',
+            '.kl-copy{flex:1;min-width:0;display:inline-flex;align-items:center;justify-content:center;gap:7px;height:42px;padding:0 12px;border-radius:11px;border:1.5px solid #A8762F;background:linear-gradient(135deg,#D9B36C,#A8762F);color:#0B1F3A;font:inherit;font-size:12.5px;font-weight:800;cursor:pointer;touch-action:manipulation;white-space:nowrap;overflow:hidden}',
+            '.kl-copy svg{width:16px;height:16px;flex:0 0 auto}',
+            '.kl-copy:active{transform:scale(.97)}',
+            '.kl-copy.done{background:linear-gradient(135deg,#16A34A,#0F7A37);border-color:#0F7A37;color:#fff}',
+            '.kl-sq{flex:0 0 auto;width:42px;height:42px;border-radius:11px;border:1.5px solid var(--border,rgba(0,0,0,.08));background:var(--surface2,rgba(0,0,0,.04));color:var(--text2,#42536B);font-size:16px;line-height:1;cursor:pointer;display:grid;place-items:center;padding:0;touch-action:manipulation}',
+            '.kl-sq:active{transform:scale(.94)}',
+            '.kl-sq.on{background:#FFF3D6;border-color:var(--gold,#D9B36C);color:#B8860B}',
+            '.kl-sq.sel{background:#0B1F3A;border-color:#0B1F3A;color:#fff}',
+            '.kl-sq svg{width:17px;height:17px}',
+            '.kl-more{display:flex;align-items:center;justify-content:center;gap:6px;width:100%;min-height:36px;margin-top:7px;border:1px solid var(--border,rgba(0,0,0,.08));border-radius:10px;background:var(--surface2,rgba(0,0,0,.04));color:var(--gold-text,#8A6D23);font:inherit;font-size:11.5px;font-weight:800;letter-spacing:.3px;cursor:pointer;touch-action:manipulation}',
+            '.kl-more:active{transform:scale(.99)}',
+            '.kl-exp{border-top:1px solid var(--border,rgba(0,0,0,.08));margin-top:9px;padding-top:9px;animation:fadeSlideDown .2s ease}',
 
-            /* Footer */
-            '.kl-tot{display:flex;align-items:baseline;gap:10px;padding:0 0 6px}',
-            '.kl-tot b{font-size:22px;font-weight:900;color:#DC2626;line-height:1;font-variant-numeric:tabular-nums}',
-            '.kl-tot span{font-size:11px;font-weight:600;color:#5B6B80;line-height:1.35}',
-            'body.dark .kl-tot span{color:#A9C0DC}',
-            '.kl-tot-l{font-size:9px;font-weight:800;letter-spacing:.7px;color:#5B6B80;text-transform:uppercase;display:block;margin-bottom:2px}',
-            '@media(max-width:380px){.kl-sos a{width:30px;font-size:10.5px}.kl-f{font-size:20px}.kl-bar{margin:8px 8px 0}}'
+            '.kl-tot{flex:1 1 100%;display:flex;align-items:center;gap:10px;padding:0 0 6px}',
+            '.kl-tot .amt{font-size:22px;font-weight:900;color:var(--red,#DC2626);line-height:1;font-variant-numeric:tabular-nums}',
+            '.kl-tot .lbl{display:block;font-size:9px;font-weight:800;letter-spacing:.7px;color:var(--muted,#5B6B80);text-transform:uppercase;margin-bottom:3px}',
+            '.kl-tot .meta{font-size:11px;font-weight:600;color:var(--text2,#5B6B80);line-height:1.35}',
+            '.kl-tot .sp{flex:1}',
+            'body.kl-on .selection-footer .actions .pdf-btn{background:var(--surface2,rgba(0,0,0,.04));color:var(--text2,#42536B);border:1px solid var(--border,rgba(0,0,0,.08))}',
+            '@media(max-width:380px){.kl-call b{font-size:19px}.kl-call.aid b{font-size:17px}.kl-f{font-size:21px}.kl-bar{margin:8px 8px 0}.kl-copy{font-size:11.5px;padding:0 8px}}'
         ].join('\n');
         document.head.appendChild(s);
     }
 
     // ------------------------------------------------------------
-    // ΓΡΑΜΜΗ ΚΑΤΑΣΤΑΣΗΣ
+    // ΓΡΑΜΜΗ ΚΑΤΑΣΤΑΣΗΣ + SOS
     // ------------------------------------------------------------
     function buildBar() {
         if (document.getElementById('klBar')) return;
@@ -205,13 +230,17 @@
         bar.className = 'kl-bar';
         bar.id = 'klBar';
         bar.innerHTML =
+            '<div class="kl-row">' +
             '<button type="button" class="kl-veh" id="klVeh" aria-label="Τύπος οχήματος"></button>' +
             '<button type="button" class="kl-place" id="klPlace" aria-label="Δήμος και σημείο ελέγχου"></button>' +
-            '<span class="kl-sos">' +
-            '<a href="tel:166" aria-label="Κλήση 166 ΕΚΑΒ">166</a>' +
-            '<a class="b" href="tel:112" aria-label="Κλήση 112">112</a>' +
-            '<a class="c" href="tel:199" aria-label="Κλήση 199 Πυροσβεστική">199</a>' +
-            '</span>';
+            '<span id="klPfSlot"></span>' +
+            '</div>' +
+            '<div class="kl-sos">' +
+            '<a class="kl-call c166" href="tel:166" aria-label="Κλήση 166 ΕΚΑΒ"><b>166</b><span>ΕΚΑΒ</span></a>' +
+            '<a class="kl-call c112" href="tel:112" aria-label="Κλήση 112"><b>112</b><span>ΕΥΡΩΠΑΪΚΟ</span></a>' +
+            '<a class="kl-call c199" href="tel:199" aria-label="Κλήση 199 Πυροσβεστική"><b>199</b><span>ΠΥΡΟΣΒ.</span></a>' +
+            '<button type="button" class="kl-call aid" id="klAid" aria-label="Πρώτες βοήθειες"><b>✚</b><span>ΒΟΗΘΕΙΕΣ</span></button>' +
+            '</div>';
         anchor.parentNode.insertBefore(bar, anchor);
 
         const pop = document.createElement('div');
@@ -222,7 +251,14 @@
         }).join('');
         document.body.appendChild(pop);
 
-        els = { bar: bar, veh: bar.querySelector('#klVeh'), place: bar.querySelector('#klPlace'), pop: pop };
+        els = {
+            bar: bar,
+            veh: bar.querySelector('#klVeh'),
+            place: bar.querySelector('#klPlace'),
+            slot: bar.querySelector('#klPfSlot'),
+            aid: bar.querySelector('#klAid'),
+            pop: pop
+        };
 
         els.veh.addEventListener('click', function (e) {
             e.stopPropagation();
@@ -230,7 +266,7 @@
             if (vehOpen) {
                 const r = els.veh.getBoundingClientRect();
                 pop.style.left = Math.max(8, r.left) + 'px';
-                pop.style.top = (r.bottom + window.scrollY + 5) + 'px';
+                pop.style.top = (r.bottom + window.scrollY + 6) + 'px';
             }
             pop.classList.toggle('on', vehOpen);
             paintBar();
@@ -251,6 +287,10 @@
         });
 
         els.place.addEventListener('click', openPlace);
+        els.aid.addEventListener('click', function () {
+            if (typeof window.openFirstAidLightbox === 'function') window.openFirstAidLightbox();
+            else if (typeof window.showToast === 'function') window.showToast('Οι πρώτες βοήθειες δεν είναι διαθέσιμες.');
+        });
 
         document.addEventListener('click', function (e) {
             if (!vehOpen) return;
@@ -262,11 +302,20 @@
         paintBar();
     }
 
+    // Το badge του preflight βγαίνει από το #selectionFooter, το οποίο
+    // παρακολουθεί ο δικός του MutationObserver (childList+subtree).
+    // Όσο έγραφε εκεί, ξαναπυροδοτούσε τον observer και κλείδωνε η σελίδα.
+    function adoptPfBadge() {
+        const badge = document.getElementById('pfBadge');
+        if (!badge || !els || !els.slot) return;
+        if (badge.parentNode !== els.slot) els.slot.appendChild(badge);
+    }
+
     function openPlace() {
         const sec = document.getElementById('otaSection');
         if (!sec) return;
-        const isOpen = sec.classList.contains('open');
-        if (!isOpen) {
+        const wasOpen = sec.classList.contains('open');
+        if (!wasOpen) {
             sec.classList.add('open');
             const t = sec.querySelector('.ota-section-toggle');
             if (t) t.setAttribute('aria-expanded', 'true');
@@ -274,23 +323,25 @@
         try { sec.scrollIntoView({ behavior: 'smooth', block: 'center' }); } catch (e) {}
         setTimeout(function () {
             const inp = document.getElementById('otaSearchInput');
-            if (inp && !isOpen) inp.focus();
-        }, 250);
+            if (inp && !wasOpen) inp.focus();
+            paintBar();
+        }, 260);
     }
 
     function paintBar() {
         if (!els) return;
+        adoptPfBadge();
         const v = vehicle();
-        els.veh.textContent = VEH[v].short + ' ▾';
+        setTxt(els.veh, VEH[v].short + ' ▾');
         const o = ota();
         const a = address();
         const code = o ? esc(o.code) : '<span class="miss">ΟΤΑ;</span>';
         const addr = a ? esc(a) : '<span class="miss">Σημείο;</span>';
-        els.place.innerHTML = '<b>' + code + '</b> · ' + addr +
-            (o && a ? ' <span class="ok">✓</span>' : '');
-        els.place.title = (o ? o.name + ' (' + o.code + ')' : 'Χωρίς δήμο') + ' · ' + (a || 'Χωρίς σημείο');
+        setHtml(els.place, '<b>' + code + '</b> · ' + addr + (o && a ? ' <span class="ok">✓</span>' : ''));
+        setAttr(els.place, 'title', (o ? o.name + ' (' + o.code + ')' : 'Χωρίς δήμο') + ' · ' + (a || 'Χωρίς σημείο'));
         els.pop.querySelectorAll('[data-kl-v]').forEach(function (b) {
-            b.classList.toggle('on', b.getAttribute('data-kl-v') === v);
+            const on = b.getAttribute('data-kl-v') === v;
+            if (b.classList.contains('on') !== on) b.classList.toggle('on', on);
         });
     }
 
@@ -317,6 +368,19 @@
         return bits.join(' + ');
     }
 
+    function flashCopied(id) {
+        const btn = document.querySelector('[data-kl-copy="' + id + '"]');
+        if (!btn) return;
+        btn.classList.add('done');
+        const label = btn.querySelector('span');
+        if (label) label.textContent = 'Αντιγράφηκε ✓';
+        setTimeout(function () {
+            if (!btn.isConnected) return;
+            btn.classList.remove('done');
+            if (label) label.textContent = 'Αντιγραφή στοιχείων';
+        }, 1600);
+    }
+
     function copyViolation(id) {
         let v = null;
         try { v = data.find(function (x) { return x.id === id; }); } catch (e) {}
@@ -334,6 +398,7 @@
         if (o) parts.push(o.name + ' ' + o.code);
         if (a) parts.push(a);
         copyText(parts.join(' · '), 'Αντιγράφηκε: ' + stripSigns(v.name));
+        flashCopied(id);
     }
 
     function copySummary() {
@@ -376,13 +441,12 @@
         const isFav = (typeof favorites !== 'undefined' && favorites[v.id]);
 
         const total = s.licenseDays + s.documentDays;
-        let color = '#DC2626';
+        let color = '#15803D';
         if (v.criminal || s.lifeLicense) color = '#7F1D1D';
         else if (total >= 180) color = '#DC2626';
         else if (total >= 70) color = '#EA580C';
         else if (total >= 40) color = '#D97706';
         else if (total > 0) color = '#B45309';
-        else color = '#15803D';
 
         const fineHtml = typeof f === 'number'
             ? money(f) + (half ? '<s>' + money(v.fine) + '</s>' : '')
@@ -399,14 +463,14 @@
         }
 
         const sev = labelOf(v);
-        const catIcon = (typeof categoryIcons !== 'undefined' && categoryIcons[v.category]) || 'alertTriangle';
+        const flags = (v.criminal ? '<span class="kl-crim">ΠΛΗΜΜΕΛΗΜΑ</span>' : '') +
+                      (half ? '<span class="kl-half">½ 38§11</span>' : '');
 
         let exp = '';
         if (expanded) {
             const signs = (typeof window.safeRenderSignIcons === 'function') ? window.safeRenderSignIcons(v.name, v.id) : '';
             const off = v.offloader_fine
-                ? '<div class="card-offloader">' + ic('truck', 'icon-svg offloader-icon') +
-                  '<span>Υπεύθυνος φόρτωσης: <strong>+' + esc(v.offloader_fine) + '€</strong></span></div>'
+                ? '<div class="card-offloader"><span>Υπεύθυνος φόρτωσης: <strong>+' + esc(v.offloader_fine) + '€</strong></span></div>'
                 : '';
             exp = '<div class="kl-exp">' + signs +
                 '<div class="card-details-grid">' +
@@ -429,32 +493,39 @@
             '<div class="kl-t">' + esc(stripSigns(v.name)) + '</div>' +
             '<div class="kl-f" style="color:' + color + '">' + fineHtml + '</div>' +
             '</div>' +
-            '<div class="kl-r2">' +
-            '<span class="kl-a">' + esc(v.article) + '</span>' +
-            (sev ? '<span class="kl-sev">' + esc(sev) + '</span>' : '') +
-            '</div>' +
+            '<div class="kl-r2"><span class="kl-a">' + esc(v.article) + '</span>' +
+            (sev ? '<span class="kl-sev">' + esc(sev) + '</span>' : '') + '</div>' +
             '<div class="kl-r3">' + bits.join(' · ') + '</div>' +
+            (flags ? '<div class="kl-flags">' + flags + '</div>' : '') +
             '<div class="kl-r4">' +
-            (v.criminal ? '<span class="kl-crim">ΠΛΗΜΜΕΛΗΜΑ</span>' : '') +
-            (half ? '<span class="kl-half">½ 38§11</span>' : '') +
-            '<span class="kl-sp"></span>' +
-            '<button type="button" class="kl-b copy" onclick="klCopy(' + v.id + ')" aria-label="Αντιγραφή στοιχείων" title="Αντιγραφή για το έντυπο">' + ic('copy') + '</button>' +
-            '<button type="button" class="kl-b' + (isFav ? ' on' : '') + '" onclick="toggleFavorite(' + v.id + ')" aria-label="Αγαπημένο">' + (isFav ? '★' : '☆') + '</button>' +
-            '<button type="button" class="kl-b' + (isSel ? ' sel' : '') + '" onclick="toggleSelection(' + v.id + ')" aria-label="Προσθήκη στο σύνολο">' + (isSel ? '✓' : '+') + '</button>' +
-            '<button type="button" class="kl-b" onclick="toggleCardExpand(' + v.id + ')" aria-label="Λεπτομέρειες">' + (expanded ? '▴' : '▾') + '</button>' +
-            '</div>' + exp +
+            '<button type="button" class="kl-copy" data-kl-copy="' + v.id + '" onclick="klCopy(' + v.id + ')" title="Αντιγραφή άρθρου, ποσού και κυρώσεων για επικόλληση">' +
+            SVG_COPY + '<span>Αντιγραφή στοιχείων</span></button>' +
+            '<button type="button" class="kl-sq' + (isFav ? ' on' : '') + '" onclick="toggleFavorite(' + v.id + ')" title="' + (isFav ? 'Αφαίρεση από αγαπημένα' : 'Προσθήκη στα αγαπημένα') + '" aria-label="Αγαπημένο">' + (isFav ? '★' : '☆') + '</button>' +
+            '<button type="button" class="kl-sq' + (isSel ? ' sel' : '') + '" onclick="toggleSelection(' + v.id + ')" title="' + (isSel ? 'Αφαίρεση από το σύνολο' : 'Προσθήκη στο σύνολο 107§9') + '" aria-label="Σύνολο">' + (isSel ? '✓' : '+') + '</button>' +
+            '</div>' +
+            '<button type="button" class="kl-more" onclick="toggleCardExpand(' + v.id + ')">' +
+            (expanded ? 'Λιγότερα ▴' : 'Λεπτομέρειες ▾') + '</button>' +
+            exp +
             '</div></div>';
     }
 
     // ------------------------------------------------------------
-    // FOOTER
+    // ΣΥΝΟΛΟ ΣΤΟ FOOTER
     // ------------------------------------------------------------
     function paintFooter() {
         const footer = document.getElementById('selectionFooter');
         if (!footer) return;
+        adoptPfBadge();
+
+        const pdfBtn = footer.querySelector('.actions .pdf-btn');
+        if (pdfBtn) setTxt(pdfBtn, 'Εκτύπωση');
+
         const sel = selection();
         let box = document.getElementById('klTot');
-        if (!sel.length) { if (box) box.remove(); return; }
+        if (!sel.length) {
+            if (box && box.parentNode) box.parentNode.removeChild(box);
+            return;
+        }
 
         let lic = 0, doc = 0, life = false, pts = 0;
         sel.forEach(function (v) {
@@ -470,14 +541,14 @@
             box.className = 'kl-tot';
             footer.insertBefore(box, footer.firstChild);
         }
-        box.innerHTML =
-            '<div><span class="kl-tot-l">Σύνολο κατά 107§9</span><b>' + money(totalFine(sel)) + '</b></div>' +
-            '<span>' + (life ? 'δια βίου' : lic + ' ημ. άδεια') + '<br>' + doc + ' ημ. στοιχεία · ΣΕΣΟ ' + pts + '</span>' +
-            '<span class="kl-sp" style="flex:1"></span>' +
-            '<button type="button" class="kl-b copy" onclick="klCopySummary()" aria-label="Αντιγραφή σύνοψης">' + ic('copy') + '</button>';
+        setHtml(box,
+            '<div><span class="lbl">Σύνολο κατά 107§9</span><span class="amt">' + money(totalFine(sel)) + '</span></div>' +
+            '<span class="meta">' + (life ? 'δια βίου' : lic + ' ημ. άδεια') + '<br>' + doc + ' ημ. στοιχεία · ΣΕΣΟ ' + pts + '</span>' +
+            '<span class="sp"></span>' +
+            '<button type="button" class="kl-sq" onclick="klCopySummary()" title="Αντιγραφή σύνοψης" aria-label="Αντιγραφή σύνοψης">' + SVG_COPY + '</button>');
 
         const names = document.getElementById('selectedNames');
-        if (names) names.style.display = 'none';
+        if (names && names.style.display !== 'none') names.style.display = 'none';
     }
 
     // ------------------------------------------------------------
@@ -511,21 +582,27 @@
         document.body.classList.add('kl-on');
         buildBar();
         hook();
+        adoptPfBadge();
         paintBar();
         paintFooter();
         if (typeof window.render === 'function') window.render();
 
-        const obs = new MutationObserver(function () { paintBar(); });
-        const sec = document.getElementById('otaSection');
-        if (sec) obs.observe(sec, { attributes: true, attributeFilter: ['class'] });
+        let queued = false;
+        document.addEventListener('click', function () {
+            if (queued) return;
+            queued = true;
+            setTimeout(function () {
+                queued = false;
+                hook(); adoptPfBadge(); paintBar(); paintFooter();
+            }, 90);
+        });
 
-        document.addEventListener('click', function () { setTimeout(function () { hook(); paintBar(); paintFooter(); }, 80); });
-        window.addEventListener('focus', function () { paintBar(); });
-        setInterval(paintBar, 4000);
+        window.addEventListener('focus', function () { adoptPfBadge(); paintBar(); });
+        setInterval(function () { adoptPfBadge(); paintBar(); }, 5000);
     }
 
-    if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', function () { setTimeout(init, 400); });
-    else setTimeout(init, 400);
+    if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', function () { setTimeout(init, 420); });
+    else setTimeout(init, 420);
 
     window.klCopy = copyViolation;
     window.klCopySummary = copySummary;
