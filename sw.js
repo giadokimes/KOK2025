@@ -1,10 +1,10 @@
 // ============================================================
-// sw.js — Service Worker (kok-v49)
+// sw.js — Service Worker (kok-v58)
 // Core precache + πινακίδες SVG offline + push notifications.
 // Οι κλήσεις σε geocoding/OpenCar ΔΕΝ περνούν από την cache.
 // ============================================================
 
-const CACHE_VERSION = 'kok-v57';
+const CACHE_VERSION = 'kok-v58';
 const RUNTIME_CACHE = CACHE_VERSION + '-rt';
 const MAX_RUNTIME_ENTRIES = 80;
 
