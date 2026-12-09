@@ -1,11 +1,11 @@
 // ============================================================
-// sw.js — Service Worker (kok-v60)
+// sw.js — Service Worker (kok-v61)
 // Core precache + πινακίδες SVG offline + push notifications.
 // Το push-doctor.js αφαιρέθηκε: η διάγνωση ζει μέσα στο push.js.
 // Οι κλήσεις σε geocoding/OpenCar ΔΕΝ περνούν από την cache.
 // ============================================================
 
-const CACHE_VERSION = 'kok-v60';
+const CACHE_VERSION = 'kok-v61';
 const RUNTIME_CACHE = CACHE_VERSION + '-rt';
 const MAX_RUNTIME_ENTRIES = 80;
 
