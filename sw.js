@@ -1,11 +1,11 @@
 // ============================================================
-// sw.js — Service Worker (kok-v61)
+// sw.js — Service Worker (kok-v62, final)
 // Core precache + πινακίδες SVG offline + push notifications.
-// Το push-doctor.js αφαιρέθηκε: η διάγνωση ζει μέσα στο push.js.
-// Οι κλήσεις σε geocoding/OpenCar ΔΕΝ περνούν από την cache.
+// Το push-doctor.js αφαιρέθηκε (404): η διάγνωση ζει στο push.js.
+// Οι κλήσεις σε geocoding/OpenCar δεν περνούν από την cache.
 // ============================================================
 
-const CACHE_VERSION = 'kok-v61';
+const CACHE_VERSION = 'kok-v62';
 const RUNTIME_CACHE = CACHE_VERSION + '-rt';
 const MAX_RUNTIME_ENTRIES = 80;
 
@@ -129,6 +129,9 @@ self.addEventListener('fetch', function (event) {
   if (event.request.method !== 'GET') return;
 
   const url = new URL(event.request.url);
+
+  // Μόνο same-origin. Οι κλήσεις εντοπισμού δεν αποθηκεύονται,
+  // ώστε να μη μένει ιστορικό συντεταγμένων στη συσκευή.
   if (url.origin !== self.location.origin) return;
 
   const path = url.pathname.toLowerCase();
