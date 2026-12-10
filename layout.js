@@ -1,9 +1,10 @@
 // ============================================================
-// layout.js — Διάταξη πεδίου (v5, FINAL)
+// layout.js — Διάταξη πεδίου (v6, FINAL)
 // Κάρτα: άρθρο · πρόστιμο · αφαιρέσεις · ΣΕΣΟ πάντα ορατά.
-// Περιγραφή άρθρου κρυμμένη ανά κάρτα. GPS πρώτης τάξης.
-// Θέματα: Αυτόματο / Φωτεινό / Ήλιος / Σκούρο / Νύχτα.
-// Χωρίς MutationObserver. Χωρίς emojis. Συνεργάζεται με styles.css.
+// Badge «Έλεγχος υποτροπής» ΜΟΝΟ όπου προβλέπεται, με άνοιγμα
+// του υπολογιστή προσυμπληρωμένου. Περιγραφή κρυμμένη ανά κάρτα.
+// GPS πρώτης τάξης. Θέματα: Αυτόματο/Φωτεινό/Ήλιος/Σκούρο/Νύχτα.
+// Χωρίς MutationObserver. Χωρίς emojis.
 // ============================================================
 
 (function () {
@@ -29,24 +30,36 @@
         { id: 'night', label: 'Νύχτα',    hint: 'Χωρίς λευκές αναλαμπές' }
     ];
 
+    // Παραβάσεις για τις οποίες το άρθρο 110 προβλέπει υποτροπή.
+    // Αντιστοίχιση κατά άρθρο — ανεξάρτητη από τα ids του καταλόγου.
+    const RECIDIVE_RULES = [
+        { key: 'red',      pat: /^9§3/,               label: 'Ερυθρός σηματοδότης',        ids: [119, 120, 121] },
+        { key: 'stop',     pat: /^7§11/,              label: 'STOP / Ρ-1 / Ρ-29',          ids: [122, 123, 124] },
+        { key: 'mobile',   pat: /^(17§2|44§1)/,       label: 'Χρήση κινητού',              ids: [228, 229, 159] },
+        { key: 'lea',      pat: /^33§9/,              label: 'Κίνηση στη ΛΕΑ',             ids: [125, 126] },
+        { key: 'speed50',  pat: /^24§9γ/,             label: 'Υπέρβαση άνω 50 χλμ/ω',      ids: [141, 142] },
+        { key: 'racing',   pat: /^(24§9δ|16§8|23§5)/, label: 'Κόντρες / άνω 200 χλμ/ω',    ids: [243, 242] },
+        { key: 'alc_high', pat: /^(46§7γ|46§8)/,      label: 'Αλκοόλ άνω 1,10 / ουσίες',   ids: [146, 240] },
+        { key: 'alc_low',  pat: /^46§7[αβ]/,          label: 'Αλκοόλ 0,50 – 1,10',         ids: [144, 145] },
+        { key: 'abandon',  pat: /^47§2/,              label: 'Εγκατάλειψη ατυχήματος',     ids: [155, 241] },
+        { key: 'nolic',    pat: /^98§4/,              label: 'Οδήγηση χωρίς άδεια',        ids: [160, 161] },
+        { key: 'rail',     pat: /^31§1/,              label: 'Σιδηροδρομική διάβαση',      ids: [152] },
+        { key: 'stopcmd',  pat: /^50§2/,              label: 'Άρνηση ακινητοποίησης',      ids: [158] },
+        { key: 'child',    pat: /^16§5/,              label: 'Ζώνη / παιδικά καθίσματα',   ids: [162, 163, 164, 165] },
+        { key: 'belt',     pat: /^16§6/,              label: 'Μη χρήση κράνους',           ids: [162, 163] },
+        { key: 'amea',     pat: /^38§2(ιζ|ιστ)/,      label: 'Στάθμευση σε χώρο ΑμεΑ',     ids: [166, 167] }
+    ];
+
     const COMMON_ARTICLES = [
         /^9§3/, /^7§/, /^16§[56]/, /^17§2/, /^24§9/, /^46§7/, /^46§8/,
         /^38§2/, /^98§/, /^94§/, /^103§/, /^44§/, /^31§/, /^33§9/, /^50§/
     ];
 
-    let st = {
-        theme: 'auto',
-        scale: 1,
-        fast: false,
-        sort: 'frequent',
-        pop: null
-    };
-    let els = null;
-    let built = false;
-    let geoWatch = null;
+    let st = { theme: 'auto', scale: 1, fast: false, sort: 'frequent', pop: null };
+    let els = null, built = false, geoWatch = null;
 
     try {
-        const t = localStorage.getItem(THEME_KEY); if (t && THEMES.some(x => x.id === t)) st.theme = t;
+        const t = localStorage.getItem(THEME_KEY); if (t && THEMES.some(function (x) { return x.id === t; })) st.theme = t;
         const s = parseFloat(localStorage.getItem(SCALE_KEY)); if (s >= 0.85 && s <= 1.6) st.scale = s;
         st.fast = localStorage.getItem(FAST_KEY) === '1';
         const so = localStorage.getItem(SORT_KEY); if (so) st.sort = so;
@@ -68,7 +81,6 @@
     }
     function setHtml(el, h) { if (el && el.__h !== h) { el.__h = h; el.innerHTML = h; } }
     function setTxt(el, t) { if (el && el.__t !== t) { el.__t = t; el.textContent = t; } }
-    function setCls(el, c) { if (el && el.__c !== c) { el.__c = c; el.className = c; } }
     function toast(m) { if (typeof window.showToast === 'function') window.showToast(m); }
     function norm(s) { return String(s || '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, ''); }
 
@@ -116,6 +128,10 @@
             return data.filter(function (v) { return selectedIds.has(v.id); });
         } catch (e) { return []; }
     }
+    function catalog() {
+        try { if (typeof data !== 'undefined' && Array.isArray(data)) return data; } catch (e) {}
+        return [];
+    }
     function ledgerCounts() {
         const map = {};
         try {
@@ -128,7 +144,37 @@
     }
 
     // ------------------------------------------------------------
-    // ΕΙΚΟΝΙΔΙΑ (inline SVG — κανένα emoji)
+    // ΥΠΟΤΡΟΠΗ — ποια παράβαση την προβλέπει και ποιες φορές υπάρχουν
+    // ------------------------------------------------------------
+    function recidiveInfo(v) {
+        if (!v || v.category === 'υποτροπή') return null;
+        const art = String(v.article || '').trim();
+        if (!art) return null;
+        let rule = null;
+        for (let i = 0; i < RECIDIVE_RULES.length; i++) {
+            if (RECIDIVE_RULES[i].pat.test(art)) { rule = RECIDIVE_RULES[i]; break; }
+        }
+        if (!rule) return null;
+        const rows = catalog();
+        const present = rule.ids.filter(function (id) {
+            return rows.some(function (r) { return r.id === id && r.category === 'υποτροπή'; });
+        });
+        const times = [];
+        if (present.some(function (id) { return [119, 122, 228, 125, 141, 243, 144, 146, 155, 160, 152, 158, 162, 164, 166].indexOf(id) >= 0; })) times.push('2η');
+        if (present.some(function (id) { return [120, 123, 229, 126, 142, 242, 145, 240, 241, 161, 163, 165, 167].indexOf(id) >= 0; })) times.push('3η');
+        return { key: rule.key, label: rule.label, times: times, count: present.length };
+    }
+
+    function openRecidive(key) {
+        if (typeof window.openRecidivism === 'function') {
+            window.openRecidivism(key);
+            return;
+        }
+        toast('Ο υπολογιστής υποτροπής δεν είναι διαθέσιμος.');
+    }
+
+    // ------------------------------------------------------------
+    // ΕΙΚΟΝΙΔΙΑ
     // ------------------------------------------------------------
     const I = {
         pin: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M20 10c0 6-8 12-8 12s-8-6-8-12a8 8 0 0 1 16 0z"/><circle cx="12" cy="10" r="3"/></svg>',
@@ -143,16 +189,14 @@
         check: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 12.5l5.5 5.5L20 6.5"/></svg>',
         sos: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3l9.5 17H2.5z"/><path d="M12 9.5v4.5"/><circle cx="12" cy="17" r=".9" fill="currentColor"/></svg>',
         gauge: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 18a8 8 0 1 1 16 0"/><path d="M12 18l4.5-6"/><circle cx="12" cy="18" r="1.4" fill="currentColor"/></svg>',
-        repeat: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M2 5v6h6"/><path d="M4.2 15a8.5 8.5 0 1 0 2-8.9L2 11"/></svg>',
-        aid: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg>',
-        phone: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 16.9v2.6a2 2 0 0 1-2.2 2 19.6 19.6 0 0 1-8.5-3 19.3 19.3 0 0 1-6-6A19.6 19.6 0 0 1 1.3 4 2 2 0 0 1 3.3 1.8h2.6a2 2 0 0 1 2 1.7c.1 1 .4 1.9.7 2.8a2 2 0 0 1-.5 2.1L7 9.6a16 16 0 0 0 6 6l1.2-1.1a2 2 0 0 1 2.1-.5c.9.3 1.8.6 2.8.7a2 2 0 0 1 1.9 2.2z"/></svg>',
+        repeat: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round"><path d="M2 5v6h6"/><path d="M4.2 15a8.5 8.5 0 1 0 2-8.9L2 11"/></svg>',
+        close: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"/></svg>',
         sun: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><circle cx="12" cy="12" r="4.2"/><path d="M12 2v2.5M12 19.5V22M2 12h2.5M19.5 12H22M4.9 4.9l1.8 1.8M17.3 17.3l1.8 1.8M19.1 4.9l-1.8 1.8M6.7 17.3l-1.8 1.8"/></svg>',
         chev: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="M6 9l6 6 6-6"/></svg>',
         doc: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><path d="M14 2v6h6"/><path d="M8 13h8M8 17h5"/></svg>',
         bolt: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M13 2L4 14h7l-1 8 9-12h-7z"/></svg>',
-        close: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"/></svg>',
-        copy: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="9" width="12" height="12" rx="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>',
-        warn: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3l9.5 17H2.5z"/><path d="M12 9.5v4.5"/><circle cx="12" cy="17" r=".9" fill="currentColor"/></svg>'
+        warn: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3l9.5 17H2.5z"/><path d="M12 9.5v4.5"/><circle cx="12" cy="17" r=".9" fill="currentColor"/></svg>',
+        truck: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M2 7h11v9H2z"/><path d="M13 10h4l3 3v3h-7z"/><circle cx="6" cy="18" r="1.8"/><circle cx="17" cy="18" r="1.8"/></svg>'
     };
 
     // ------------------------------------------------------------
@@ -163,9 +207,8 @@
         const s = document.createElement('style');
         s.id = 'klStyles';
         s.textContent = [
-            ':root{--kl-navy:#0B1F3A;--kl-navy2:#12294A;--kl-navy3:#1B3A63;--kl-gold:#D9B36C;--kl-gold2:#F0D9A8;--kl-goldd:#A8762F;--kl-red:#DC2626;--kl-red2:#EF4444;--kl-blue:#1E5AA8;--kl-blue2:#2F80ED;--kl-amber:#D97706;--kl-violet:#7C3AED;--kl-green:#16A34A;--kl-scale:1}',
+            ':root{--kl-navy:#0B1F3A;--kl-navy2:#12294A;--kl-navy3:#1B3A63;--kl-gold:#D9B36C;--kl-gold2:#F0D9A8;--kl-goldd:#A8762F;--kl-red:#DC2626;--kl-blue:#1E5AA8;--kl-amber:#D97706;--kl-green:#16A34A;--kl-scale:1}',
 
-            /* Απόκρυψη όσων αντικαθίστανται */
             'body.kl-on .emergency-bar{display:none!important}',
             'body.kl-on #lpWrap{display:none!important}',
             'body.kl-on #kokVehicleBar{display:none!important}',
@@ -174,7 +217,6 @@
             'body.kl-on .violation-card .card-top{display:none!important}',
             'body.kl-on .violation-card .card-expand-toggle{display:none!important}',
 
-            /* ΓΡΑΜΜΗ ΚΑΤΑΣΤΑΣΗΣ */
             '.kl-bar{margin:8px 12px 0;padding:8px;background:linear-gradient(118deg,var(--kl-navy) 0%,var(--kl-navy2) 58%,#2A2145 100%);border:1px solid rgba(217,179,108,.42);border-radius:15px;box-shadow:0 4px 16px rgba(11,31,58,.24);max-width:776px}',
             '@media(min-width:800px){.kl-bar{margin-left:auto;margin-right:auto}}',
             '.kl-row{display:flex;align-items:stretch;gap:6px;min-width:0}',
@@ -188,20 +230,17 @@
             '.kl-chip.addr{flex:1 1 auto}',
             '.kl-chip.empty{border-color:rgba(251,191,36,.6);background:rgba(217,119,6,.22);color:#FCD34D}',
             '.kl-chip.gps{flex:1 1 auto;border-color:rgba(47,128,237,.7);background:linear-gradient(135deg,var(--kl-blue),#123F7A);color:#fff;justify-content:center}',
-            '.kl-chip.gps.busy{opacity:.75}',
             '.kl-chip.sos{flex:0 0 auto;width:52px;padding:0;justify-content:center;background:linear-gradient(135deg,var(--kl-red),#991B1B);border-color:rgba(255,255,255,.4);color:#fff}',
             '.kl-chip.sos svg{width:22px;height:22px;opacity:1}',
 
-            /* QUICK ACTIONS */
             '.kl-quick{display:flex;gap:6px;margin-top:7px}',
-            '.kl-qa{flex:1 1 0;min-width:0;display:flex;align-items:center;justify-content:center;gap:8px;height:52px;border-radius:13px;border:0;font:inherit;font-size:13.5px;font-weight:800;cursor:pointer;touch-action:manipulation;transition:transform .12s,filter .15s;padding:0 8px}',
+            '.kl-qa{flex:1 1 0;min-width:0;display:flex;align-items:center;justify-content:center;gap:8px;height:52px;border-radius:13px;border:0;font:inherit;font-size:13.5px;font-weight:800;cursor:pointer;touch-action:manipulation;transition:transform .12s;padding:0 8px}',
             '.kl-qa svg{width:20px;height:20px;flex:0 0 auto}',
             '.kl-qa:active{transform:scale(.97)}',
             '.kl-qa.speed{background:linear-gradient(135deg,var(--kl-gold),var(--kl-goldd));color:var(--kl-navy)}',
             '.kl-qa.recid{background:linear-gradient(135deg,#2C4E7E,#16305A);color:#EAF0F8;border:1.5px solid rgba(217,179,108,.45)}',
             '.kl-qa .lb{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}',
 
-            /* POPOVER */
             '.kl-pop{position:absolute;z-index:10040;background:var(--bg2,#fff);border:1.5px solid var(--kl-gold);border-radius:15px;box-shadow:0 16px 44px rgba(11,31,58,.4);display:none;overflow:hidden;width:min(330px,calc(100vw - 20px))}',
             '.kl-pop.on{display:block}',
             '.kl-pop-h{padding:10px 13px;background:linear-gradient(110deg,var(--kl-navy),var(--kl-navy2));color:var(--kl-gold2);font-size:10.5px;font-weight:800;letter-spacing:1.1px;text-transform:uppercase}',
@@ -223,7 +262,6 @@
             '.kl-note.err{color:var(--kl-red)}',
             '.kl-note.ok{color:var(--kl-green)}',
 
-            /* SOS SHEET */
             '#klSos{position:fixed;inset:0;z-index:10050;background:rgba(4,14,28,.82);display:none;align-items:flex-end;justify-content:center}',
             '#klSos.on{display:flex}',
             '.kl-sos-card{width:100%;max-width:520px;background:linear-gradient(170deg,#12294A,#0B1F3A);border-top:4px solid var(--kl-red);border-radius:22px 22px 0 0;padding:16px 14px calc(18px + env(safe-area-inset-bottom));box-shadow:0 -18px 60px rgba(0,0,0,.6)}',
@@ -243,7 +281,6 @@
             '.kl-call.caid b{font-size:26px}',
             '.kl-sos-note{margin-top:11px;font-size:11.5px;line-height:1.5;color:#9FB6D4;text-align:center}',
 
-            /* ΦΙΛΤΡΑ — μία γραμμή */
             'body.kl-on .filters{flex-wrap:nowrap!important;justify-content:flex-start!important;overflow-x:auto;overflow-y:hidden;padding:4px 2px 8px!important;scrollbar-width:thin;scrollbar-color:var(--kl-gold) rgba(0,0,0,.06);-webkit-overflow-scrolling:touch}',
             'body.kl-on .filters::-webkit-scrollbar{height:7px}',
             'body.kl-on .filters::-webkit-scrollbar-track{background:rgba(0,0,0,.05);border-radius:6px}',
@@ -251,7 +288,6 @@
             'body.kl-on .filters button{height:44px!important;min-height:44px!important;flex:0 0 auto!important}',
             'body.kl-on .filters-wrapper{padding-bottom:6px!important}',
 
-            /* SORT + VIEW TOOLBAR — χωρίς υπερχείλιση */
             'body.kl-on .sort-wrapper{flex-wrap:nowrap!important;overflow-x:auto;overflow-y:hidden;gap:7px!important;padding-bottom:8px!important;scrollbar-width:thin;scrollbar-color:var(--kl-gold) rgba(0,0,0,.06)}',
             'body.kl-on .sort-wrapper::-webkit-scrollbar{height:7px}',
             'body.kl-on .sort-wrapper::-webkit-scrollbar-track{background:rgba(0,0,0,.05);border-radius:6px}',
@@ -263,7 +299,6 @@
             '.kl-vt.on{background:var(--kl-navy);border-color:var(--kl-navy);color:#fff}',
             '.kl-vt.sq{width:44px;padding:0;justify-content:center;font-size:14px}',
 
-            /* ΚΑΡΤΑ */
             'body.kl-on .violation-card{padding:0;overflow:hidden}',
             '.kl-c{padding:10px 13px 9px}',
             '.kl-r1{display:flex;align-items:flex-start;gap:10px}',
@@ -273,7 +308,6 @@
             '.kl-ttl{font-size:calc(14.5px * var(--kl-scale));font-weight:700;line-height:1.3;color:var(--text,#0F172A);letter-spacing:-.01em}',
             '.kl-fine{flex:0 0 auto;text-align:right;font-size:calc(27px * var(--kl-scale));font-weight:900;line-height:1;font-variant-numeric:tabular-nums;white-space:nowrap;letter-spacing:-.03em}',
             '.kl-fine s{display:block;font-size:calc(12px * var(--kl-scale));font-weight:600;color:var(--muted,#94A3B8);margin-top:3px}',
-            '.kl-fine em{display:block;font-style:normal;font-size:9.5px;font-weight:800;letter-spacing:.6px;color:var(--text2,#64748B);margin-top:3px}',
 
             '.kl-chips{display:flex;flex-wrap:wrap;gap:5px;margin-top:7px}',
             '.kc{display:inline-flex;align-items:center;gap:5px;font-size:calc(11.5px * var(--kl-scale));font-weight:800;padding:4px 9px;border-radius:8px;border:1px solid transparent;white-space:nowrap;line-height:1.2}',
@@ -296,6 +330,15 @@
             'body.dark .kc.half,body.kl-night .kc.half{color:#86EFAC}',
             'body.dark .kc.off,body.kl-night .kc.off{color:#FDBA74}',
 
+            /* BADGE ΥΠΟΤΡΟΠΗΣ — μόνο όπου προβλέπεται, πατιέται */
+            '.kl-rec{display:inline-flex;align-items:center;gap:6px;margin-top:7px;min-height:38px;padding:0 12px;border-radius:10px;border:1.5px solid rgba(217,119,6,.5);background:linear-gradient(120deg,rgba(217,119,6,.16),rgba(217,179,108,.1));color:#8A4B08;font:inherit;font-size:calc(11.5px * var(--kl-scale));font-weight:800;letter-spacing:.2px;cursor:pointer;touch-action:manipulation;transition:transform .12s,background .15s}',
+            '.kl-rec svg{width:15px;height:15px;flex:0 0 auto}',
+            '.kl-rec:active{transform:scale(.97)}',
+            '.kl-rec:hover{background:linear-gradient(120deg,rgba(217,119,6,.26),rgba(217,179,108,.16))}',
+            '.kl-rec .rt{opacity:.75;font-weight:700}',
+            '.kl-rec .rc{margin-left:2px;width:14px;height:14px;opacity:.6}',
+            'body.dark .kl-rec,body.kl-night .kl-rec{color:#FCD34D;border-color:rgba(217,119,6,.6)}',
+
             '.kl-r3{display:flex;align-items:center;gap:6px;margin-top:8px}',
             '.kl-r3 .sp{flex:1;min-width:0}',
             '.kl-desc-b{display:inline-flex;align-items:center;gap:6px;height:44px;padding:0 12px;border-radius:11px;border:1px solid var(--border,rgba(0,0,0,.1));background:var(--surface2,rgba(0,0,0,.04));color:var(--text2,#475569);font:inherit;font-size:12px;font-weight:800;cursor:pointer;white-space:nowrap;touch-action:manipulation}',
@@ -311,7 +354,6 @@
             '.kl-fulldesc{display:none;font-size:calc(12.5px * var(--kl-scale));line-height:1.6;color:var(--text2,#42536B);background:var(--surface2,rgba(0,0,0,.04));border-left:3px solid var(--kl-gold);border-radius:0 10px 10px 0;padding:10px 12px;margin-top:9px}',
             '.kl-fulldesc.open{display:block;animation:fadeSlideDown .2s ease}',
 
-            /* FOOTER ΣΥΝΟΛΟ */
             '.kl-tot{flex:1 1 100%;display:flex;align-items:center;gap:10px;padding:2px 0 6px;min-width:0}',
             '.kl-tot .amt{font-size:23px;font-weight:900;color:var(--kl-red);line-height:1;font-variant-numeric:tabular-nums;white-space:nowrap}',
             '.kl-tot .lbl{display:block;font-size:9px;font-weight:800;letter-spacing:.7px;color:var(--text2,#5B6B80);text-transform:uppercase;margin-bottom:3px}',
@@ -320,12 +362,12 @@
             'body.kl-on .selection-footer .actions .clear-btn-sel{min-height:44px}',
             'body.kl-on #pfBadge{font-size:10.5px;padding:5px 9px}',
 
-            /* ΘΕΜΑΤΑ */
             'body.kl-sun{--bg:#FFFFFF;--bg2:#FFFFFF;--bg3:#F0F3F7;--surface:#FFFFFF;--surface2:rgba(0,0,0,.06);--border:rgba(0,0,0,.28);--text:#000000;--text2:#1A1A1A;--muted:#3A3A3A;--card-bg:#FFFFFF;--blur:0px;--shadow:0 2px 8px rgba(0,0,0,.2)}',
             'body.kl-sun .header{background:#0B1F3A!important;backdrop-filter:none!important;-webkit-backdrop-filter:none!important}',
             'body.kl-sun .violation-card{border-width:2px;box-shadow:none}',
             'body.kl-sun .kl-ttl{font-weight:800}',
             'body.kl-sun .kc{border-width:1.5px;font-weight:900}',
+            'body.kl-sun .kl-rec{border-width:2px;color:#7A3E00}',
             'body.kl-night{--bg:#050D1A;--bg2:#0A1526;--bg3:#10203A;--surface:rgba(10,21,38,.9);--surface2:rgba(217,179,108,.08);--border:rgba(217,179,108,.18);--text:#E8D5A8;--text2:#C0A876;--muted:#8A7648;--card-bg:rgba(10,21,38,.92);--red:#E05252;--blue:#5A8FC7;--blue-light:#7BA8D8;--purple:#B79BE0;--green:#6FBF87;--orange:#D9A05B;--gold-text:#E8CC96}',
             'body.kl-night .header{background:linear-gradient(135deg,#0A1526,#050D1A)!important}',
             'body.kl-night .kl-bar{background:linear-gradient(118deg,#0A1526,#10203A);border-color:rgba(217,179,108,.3)}',
@@ -335,12 +377,10 @@
             'body.kl-night .kl-tot .amt{color:#E05252}',
             'body.kl-night .selection-footer,body.kl-night .bottom-nav{background:#0A1526}',
 
-            /* ΓΡΗΓΟΡΟ MODE */
             'body.kl-fast *{animation:none!important;transition:none!important;backdrop-filter:none!important;-webkit-backdrop-filter:none!important}',
             'body.kl-fast .violation-card{box-shadow:none}',
             'body.kl-fast .header{box-shadow:none}',
 
-            /* IN-APP BROWSER */
             '#klIab{display:none;margin:8px 12px 0;padding:12px 13px;background:linear-gradient(120deg,#7F1D1D,#991B1B);border:1.5px solid rgba(255,255,255,.28);border-radius:14px;color:#fff;max-width:776px}',
             '#klIab.on{display:block}',
             '@media(min-width:800px){#klIab{margin-left:auto;margin-right:auto}}',
@@ -374,12 +414,8 @@
         const meta = document.querySelector('meta[name="theme-color"]');
         if (meta) meta.setAttribute('content', st.theme === 'night' ? '#050D1A' : (dark ? '#04152E' : '#0B1F3A'));
     }
-    function applyScale() {
-        document.documentElement.style.setProperty('--kl-scale', String(st.scale));
-    }
-    function applyFast() {
-        document.body.classList.toggle('kl-fast', st.fast);
-    }
+    function applyScale() { document.documentElement.style.setProperty('--kl-scale', String(st.scale)); }
+    function applyFast() { document.body.classList.toggle('kl-fast', st.fast); }
     function savePrefs() {
         try {
             localStorage.setItem(THEME_KEY, st.theme);
@@ -454,7 +490,7 @@
             if (qa) {
                 const k = qa.getAttribute('data-qa');
                 if (k === 'calc' && typeof window.openSanctionCalc === 'function') window.openSanctionCalc();
-                else if (k === 'recid' && typeof window.openRecidivism === 'function') window.openRecidivism();
+                else if (k === 'recid') openRecidive();
                 else toast('Το εργαλείο δεν είναι διαθέσιμο.');
             }
         });
@@ -514,6 +550,7 @@
         if (st.pop === kind) { closePop(); return; }
         st.pop = kind;
         const p = els.pop;
+        p.onclick = null;
         if (kind === 'veh') {
             p.innerHTML = '<div class="kl-pop-h">Τύπος οχήματος</div><div class="kl-pop-b">' +
                 Object.keys(VEH).map(function (k) {
@@ -654,11 +691,11 @@
         els.ota.title = o ? o.name + ' (' + o.code + ')' : 'Επιλογή δήμου';
         const a = currentAddress();
         if (a) {
-            setCls(els.addr, 'kl-chip addr');
+            els.addr.className = 'kl-chip addr';
             setHtml(els.addr, I.pin + '<span class="tx">' + esc(a) + '</span>' + '<span class="cv">' + I.chev + '</span>');
             els.addr.title = a;
         } else {
-            setCls(els.addr, 'kl-chip addr gps');
+            els.addr.className = 'kl-chip addr gps';
             setHtml(els.addr, I.target + '<span class="tx">Πού βρίσκομαι</span>');
             els.addr.title = 'Αυτόματος εντοπισμός σημείου';
         }
@@ -688,9 +725,7 @@
                     if (typeof window.setSort === 'function') window.setSort(this.value);
                 });
             }
-            if (typeof window.setSort === 'function' && st.sort === 'frequent') {
-                try { currentSort = 'frequent'; } catch (e) {}
-            }
+            if (st.sort === 'frequent') { try { currentSort = 'frequent'; } catch (e) {} }
         }
 
         if (document.getElementById('klThemeBtn')) return;
@@ -761,13 +796,13 @@
             if (!b) return;
             st.theme = b.getAttribute('data-theme');
             applyTheme(); savePrefs(); paintViewTools(); closePop();
-            p.onclick = onPopClick;
+            p.onclick = null;
             if (typeof window.render === 'function') window.render();
         };
     }
 
     // ------------------------------------------------------------
-    // ΣΥΧΝΕΣ — ταξινόμηση πεδίου
+    // ΣΥΧΝΕΣ
     // ------------------------------------------------------------
     function frequentScore(v, counts) {
         let s = 0;
@@ -824,6 +859,7 @@
         const isSel = (typeof selectedIds !== 'undefined' && selectedIds.has(v.id));
         const isFav = (typeof favorites !== 'undefined' && favorites[v.id]);
         const descOpen = (typeof openDescriptions !== 'undefined' && openDescriptions[v.id]) || false;
+        const rec = recidiveInfo(v);
 
         const fineHtml = typeof f === 'number'
             ? fmt(f) + (half ? '<s>' + fmt(v.fine) + '</s>' : '')
@@ -841,10 +877,17 @@
         }
         if (v.criminal) chips.push('<span class="kc crim">ΠΛΗΜΜΕΛΗΜΑ</span>');
         if (half) chips.push('<span class="kc half">½ 38§11</span>');
-        if (v.offloader_fine) chips.push('<span class="kc off">' + I.truckIco + 'Φόρτωση +' + esc(v.offloader_fine) + '€</span>');
-
+        if (v.offloader_fine) chips.push('<span class="kc off">' + I.truck + 'Φόρτωση +' + esc(v.offloader_fine) + '€</span>');
         const sev = scaleLabel(v);
         if (sev) chips.push('<span class="kc scale">' + esc(sev) + '</span>');
+
+        const recBadge = rec
+            ? '<button type="button" class="kl-rec" onclick="klOpenRecidive(\'' + rec.key + '\')" ' +
+              'title="Άνοιγμα υπολογιστή υποτροπής: ' + esc(rec.label) + '">' +
+              I.repeat + '<span>Έλεγχος υποτροπής</span>' +
+              (rec.times.length ? '<span class="rt">' + rec.times.join(' · ') + '</span>' : '') +
+              '<span class="rc">' + I.chev + '</span></button>'
+            : '';
 
         const signs = (typeof window.safeRenderSignIcons === 'function') ? window.safeRenderSignIcons(v.name, v.id) : '';
         const hasDesc = !!v.fullDescription;
@@ -857,6 +900,7 @@
             '<div class="kl-ttl">' + esc(stripSigns(v.name)) + '</div>' +
             '</div><div class="kl-fine" style="color:' + fineColor(v, s) + '">' + fineHtml + '</div></div>' +
             '<div class="kl-chips">' + chips.join('') + '</div>' +
+            recBadge +
             signs +
             '<div class="kl-r3">' +
             (hasDesc ? '<button type="button" class="kl-desc-b' + (descOpen ? ' on' : '') + '" onclick="toggleDescription(' + v.id + ')">' +
@@ -1000,6 +1044,7 @@
     else setTimeout(init, 430);
 
     window.klPaintBar = paintBar;
+    window.klOpenRecidive = openRecidive;
     window.klOpenPlace = function () { const b = document.querySelector('[data-pop="addr"]'); if (b) showPop('addr', b); };
     window.klOpenVehicle = function () { const b = document.querySelector('[data-pop="veh"]'); if (b) showPop('veh', b); };
 })();
