@@ -1,10 +1,9 @@
 // ============================================================
-// layout.js — Διάταξη πεδίου (v6, FINAL)
+// layout.js — Διάταξη πεδίου (v7, FINAL)
 // Κάρτα: άρθρο · πρόστιμο · αφαιρέσεις · ΣΕΣΟ πάντα ορατά.
-// Badge «Έλεγχος υποτροπής» ΜΟΝΟ όπου προβλέπεται, με άνοιγμα
-// του υπολογιστή προσυμπληρωμένου. Περιγραφή κρυμμένη ανά κάρτα.
-// GPS πρώτης τάξης. Θέματα: Αυτόματο/Φωτεινό/Ήλιος/Σκούρο/Νύχτα.
-// Χωρίς MutationObserver. Χωρίς emojis.
+// Badge «Έλεγχος υποτροπής» ΜΟΝΟ όπου προβλέπεται: ακριβές
+// ταίριασμα άρθρου ΚΑΙ επιβεβαιωμένη εγγραφή υποτροπής στον κατάλογο.
+// Περιγραφή κρυμμένη ανά κάρτα. GPS πρώτης τάξης. Χωρίς emojis.
 // ============================================================
 
 (function () {
@@ -30,33 +29,53 @@
         { id: 'night', label: 'Νύχτα',    hint: 'Χωρίς λευκές αναλαμπές' }
     ];
 
-    // Παραβάσεις για τις οποίες το άρθρο 110 προβλέπει υποτροπή.
-    // Αντιστοίχιση κατά άρθρο — ανεξάρτητη από τα ids του καταλόγου.
+    // ------------------------------------------------------------
+    // ΥΠΟΤΡΟΠΗ — άρθρο 110
+    // tokens: ΑΚΡΙΒΗ άρθρα της βασικής παράβασης (όχι prefix).
+    // find:   λέξεις-κλειδιά για την εύρεση των εγγραφών υποτροπής
+    //         στον κατάλογο. Σειρά = προτεραιότητα (alc_low πριν alc_high).
+    // ------------------------------------------------------------
     const RECIDIVE_RULES = [
-        { key: 'red',      pat: /^9§3/,               label: 'Ερυθρός σηματοδότης',        ids: [119, 120, 121] },
-        { key: 'stop',     pat: /^7§11/,              label: 'STOP / Ρ-1 / Ρ-29',          ids: [122, 123, 124] },
-        { key: 'mobile',   pat: /^(17§2|44§1)/,       label: 'Χρήση κινητού',              ids: [228, 229, 159] },
-        { key: 'lea',      pat: /^33§9/,              label: 'Κίνηση στη ΛΕΑ',             ids: [125, 126] },
-        { key: 'speed50',  pat: /^24§9γ/,             label: 'Υπέρβαση άνω 50 χλμ/ω',      ids: [141, 142] },
-        { key: 'racing',   pat: /^(24§9δ|16§8|23§5)/, label: 'Κόντρες / άνω 200 χλμ/ω',    ids: [243, 242] },
-        { key: 'alc_high', pat: /^(46§7γ|46§8)/,      label: 'Αλκοόλ άνω 1,10 / ουσίες',   ids: [146, 240] },
-        { key: 'alc_low',  pat: /^46§7[αβ]/,          label: 'Αλκοόλ 0,50 – 1,10',         ids: [144, 145] },
-        { key: 'abandon',  pat: /^47§2/,              label: 'Εγκατάλειψη ατυχήματος',     ids: [155, 241] },
-        { key: 'nolic',    pat: /^98§4/,              label: 'Οδήγηση χωρίς άδεια',        ids: [160, 161] },
-        { key: 'rail',     pat: /^31§1/,              label: 'Σιδηροδρομική διάβαση',      ids: [152] },
-        { key: 'stopcmd',  pat: /^50§2/,              label: 'Άρνηση ακινητοποίησης',      ids: [158] },
-        { key: 'child',    pat: /^16§5/,              label: 'Ζώνη / παιδικά καθίσματα',   ids: [162, 163, 164, 165] },
-        { key: 'belt',     pat: /^16§6/,              label: 'Μη χρήση κράνους',           ids: [162, 163] },
-        { key: 'amea',     pat: /^38§2(ιζ|ιστ)/,      label: 'Στάθμευση σε χώρο ΑμεΑ',     ids: [166, 167] }
+        { key: 'alc_low',  label: 'Αλκοόλ 0,50 – 1,10',       tokens: ['46§7α', '46§7β'],
+          find: { any: ['0,50', '050'] } },
+        { key: 'alc_high', label: 'Αλκοόλ άνω 1,10 / ουσίες', tokens: ['46§7γ', '46§8'],
+          find: { any: ['ουσι', '1,10', '110'] } },
+        { key: 'red',      label: 'Ερυθρός σηματοδότης',      tokens: ['9§3'],
+          find: { any: ['ερυθρ'] } },
+        { key: 'stop',     label: 'STOP / Ρ-1 / Ρ-29',        tokens: ['7§11α', '7§11β', '7§11γ'],
+          find: { any: ['stop', 'ρ1', 'ρ29'] } },
+        { key: 'mobile',   label: 'Χρήση κινητού',            tokens: ['17§2', '44§1ε', '44§1στ', '44§1ζ'],
+          find: { any: ['κινητ', 'ακουστικ'] } },
+        { key: 'lea',      label: 'Κίνηση στη ΛΕΑ',           tokens: ['33§9'],
+          find: { any: ['λεα'] } },
+        { key: 'racing',   label: 'Κόντρες / άνω 200 χλμ/ω',  tokens: ['24§9δ', '16§8', '23§5'],
+          find: { any: ['κοντρ', 'επιδειξ', '200', 'αγων', 'συναγων'] } },
+        { key: 'speed50',  label: 'Υπέρβαση άνω 50 χλμ/ω',    tokens: ['24§9γ'],
+          find: { all: ['50'], any: ['ταχυτ', 'υπερβ', 'χλμ'] } },
+        { key: 'abandon',  label: 'Εγκατάλειψη ατυχήματος',   tokens: ['47§2'],
+          find: { any: ['εγκαταλειψ'] } },
+        { key: 'nolic',    label: 'Οδήγηση χωρίς άδεια',      tokens: ['98§4'],
+          find: { all: ['αδεια'], any: ['χωρις', 'ανυπαρξ', 'μη ισχυουσ'] } },
+        { key: 'rail',     label: 'Σιδηροδρομική διάβαση',    tokens: ['31§1'],
+          find: { any: ['σιδηροδρομ'] } },
+        { key: 'stopcmd',  label: 'Άρνηση ακινητοποίησης',    tokens: ['50§2'],
+          find: { any: ['αρνησ', 'ακινητοποι'] } },
+        { key: 'child',    label: 'Παιδικά καθίσματα',        tokens: ['16§5'],
+          find: { any: ['παιδικ', 'καθισμ'] } },
+        { key: 'belt',     label: 'Ζώνη / κράνος',            tokens: ['16§6'],
+          find: { any: ['κραν', 'ζων'] } },
+        { key: 'amea',     label: 'Στάθμευση σε χώρο ΑμεΑ',   tokens: ['38§2ιζ', '38§2ιστ'],
+          find: { any: ['αμεα', 'ραμπα'] } }
     ];
 
     const COMMON_ARTICLES = [
-        /^9§3/, /^7§/, /^16§[56]/, /^17§2/, /^24§9/, /^46§7/, /^46§8/,
-        /^38§2/, /^98§/, /^94§/, /^103§/, /^44§/, /^31§/, /^33§9/, /^50§/
+        /^9§3/, /^7§11/, /^16§[56]/, /^17§2/, /^24§9/, /^46§7/, /^46§8/,
+        /^38§2/, /^98§4/, /^94§/, /^103§/, /^31§1/, /^33§9/, /^50§2/
     ];
 
     let st = { theme: 'auto', scale: 1, fast: false, sort: 'frequent', pop: null };
     let els = null, built = false, geoWatch = null;
+    let linkCache = null, linkStamp = '';
 
     try {
         const t = localStorage.getItem(THEME_KEY); if (t && THEMES.some(function (x) { return x.id === t; })) st.theme = t;
@@ -82,7 +101,11 @@
     function setHtml(el, h) { if (el && el.__h !== h) { el.__h = h; el.innerHTML = h; } }
     function setTxt(el, t) { if (el && el.__t !== t) { el.__t = t; el.textContent = t; } }
     function toast(m) { if (typeof window.showToast === 'function') window.showToast(m); }
-    function norm(s) { return String(s || '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, ''); }
+    function nz(s) {
+        return String(s || '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '')
+            .replace(/[–—]/g, '-').replace(/\s+/g, ' ').trim();
+    }
+    function flat(s) { return nz(s).replace(/[^0-9a-zα-ω]/g, ''); }
 
     function vehicleKey() {
         try { if (typeof currentVehicle !== 'undefined' && VEH[currentVehicle]) return currentVehicle; } catch (e) {}
@@ -100,6 +123,10 @@
     }
     function currentAddress() {
         try { return (localStorage.getItem('kok_last_address') || '').trim(); } catch (e) { return ''; }
+    }
+    function catalog() {
+        try { if (typeof data !== 'undefined' && Array.isArray(data)) return data; } catch (e) {}
+        return [];
     }
     function sanctionsOf(v) {
         if (typeof window.parseSanctions === 'function') return window.parseSanctions(v.suspend);
@@ -123,14 +150,10 @@
     }
     function selection() {
         try {
-            if (typeof data === 'undefined' || !Array.isArray(data)) return [];
-            if (typeof selectedIds === 'undefined' || !selectedIds) return [];
-            return data.filter(function (v) { return selectedIds.has(v.id); });
+            const rows = catalog();
+            if (!rows.length || typeof selectedIds === 'undefined' || !selectedIds) return [];
+            return rows.filter(function (v) { return selectedIds.has(v.id); });
         } catch (e) { return []; }
-    }
-    function catalog() {
-        try { if (typeof data !== 'undefined' && Array.isArray(data)) return data; } catch (e) {}
-        return [];
     }
     function ledgerCounts() {
         const map = {};
@@ -144,32 +167,86 @@
     }
 
     // ------------------------------------------------------------
-    // ΥΠΟΤΡΟΠΗ — ποια παράβαση την προβλέπει και ποιες φορές υπάρχουν
+    // ΑΝΑΛΥΣΗ ΑΡΘΡΟΥ ΣΕ ΑΚΡΙΒΗ TOKENS
+    // "46§7α,β" → 46§7α, 46§7β · "16§5, 16§6" → 16§5, 16§6
     // ------------------------------------------------------------
+    function articleTokens(raw) {
+        let s = nz(raw).replace(/^αρθρο\s*/, '').replace(/\s*§\s*/g, '§');
+        if (!s) return [];
+        const parts = s.split(/[,;+]|\sκαι\s|\s\/\s/).map(function (x) { return x.trim(); }).filter(Boolean);
+        const out = [];
+        let base = null;
+        parts.forEach(function (p) {
+            let m = p.match(/^(\d+)§(\d+)([α-ωa-z]*)$/);
+            if (m) { base = m[1] + '§' + m[2]; out.push(base + m[3]); return; }
+            m = p.match(/^(\d+)([α-ωa-z]*)$/);
+            if (m && base) { out.push(base + m[2]); return; }
+            m = p.match(/^([α-ωa-z]+)$/);
+            if (m && base) { out.push(base + m[1]); return; }
+            m = p.match(/^(\d+)$/);
+            if (m) { base = null; out.push(m[1]); }
+        });
+        return out;
+    }
+
+    function keywordHit(hay, hayFlat, kw) {
+        return hay.indexOf(kw) >= 0 || hayFlat.indexOf(flat(kw)) >= 0;
+    }
+    function findMatches(name, spec) {
+        const hay = nz(name), hayFlat = flat(name);
+        if (spec.all && !spec.all.every(function (k) { return keywordHit(hay, hayFlat, k); })) return false;
+        if (spec.any && !spec.any.some(function (k) { return keywordHit(hay, hayFlat, k); })) return false;
+        return true;
+    }
+
+    // Χαρτογράφηση βασικού άρθρου → εγγραφές υποτροπής του καταλόγου.
+    // Χτίζεται μία φορά και ανανεώνεται μόνο αν αλλάξει ο κατάλογος.
+    function recidiveLinks() {
+        const rows = catalog();
+        const stamp = rows.length + ':' + (rows[0] ? rows[0].id : 0) + ':' + (rows[rows.length - 1] ? rows[rows.length - 1].id : 0);
+        if (linkCache && linkStamp === stamp) return linkCache;
+
+        const byToken = {};
+        const recs = rows.filter(function (r) { return r && r.category === 'υποτροπή'; });
+        const claimed = {};
+
+        RECIDIVE_RULES.forEach(function (rule) {
+            const hits = recs.filter(function (r) {
+                if (claimed[r.id]) return false;
+                return findMatches(r.name, rule.find);
+            });
+            if (!hits.length) return;
+            hits.forEach(function (r) { claimed[r.id] = true; });
+            const times = [];
+            hits.forEach(function (r) {
+                const n = nz(r.name);
+                if (/4η|4η και|τεταρτη/.test(n)) { if (times.indexOf('4η+') < 0) times.push('4η+'); }
+                else if (/3η|τριτη/.test(n)) { if (times.indexOf('3η') < 0) times.push('3η'); }
+                else if (/2η|δευτερη/.test(n)) { if (times.indexOf('2η') < 0) times.push('2η'); }
+            });
+            const info = { key: rule.key, label: rule.label, ids: hits.map(function (r) { return r.id; }), times: times };
+            rule.tokens.forEach(function (t) { if (!byToken[t]) byToken[t] = info; });
+        });
+
+        linkCache = byToken;
+        linkStamp = stamp;
+        return byToken;
+    }
+
     function recidiveInfo(v) {
         if (!v || v.category === 'υποτροπή') return null;
-        const art = String(v.article || '').trim();
-        if (!art) return null;
-        let rule = null;
-        for (let i = 0; i < RECIDIVE_RULES.length; i++) {
-            if (RECIDIVE_RULES[i].pat.test(art)) { rule = RECIDIVE_RULES[i]; break; }
+        const tokens = articleTokens(v.article);
+        if (!tokens.length) return null;
+        const links = recidiveLinks();
+        for (let i = 0; i < tokens.length; i++) {
+            const hit = links[tokens[i]];
+            if (hit && hit.ids.length) return hit;
         }
-        if (!rule) return null;
-        const rows = catalog();
-        const present = rule.ids.filter(function (id) {
-            return rows.some(function (r) { return r.id === id && r.category === 'υποτροπή'; });
-        });
-        const times = [];
-        if (present.some(function (id) { return [119, 122, 228, 125, 141, 243, 144, 146, 155, 160, 152, 158, 162, 164, 166].indexOf(id) >= 0; })) times.push('2η');
-        if (present.some(function (id) { return [120, 123, 229, 126, 142, 242, 145, 240, 241, 161, 163, 165, 167].indexOf(id) >= 0; })) times.push('3η');
-        return { key: rule.key, label: rule.label, times: times, count: present.length };
+        return null;
     }
 
     function openRecidive(key) {
-        if (typeof window.openRecidivism === 'function') {
-            window.openRecidivism(key);
-            return;
-        }
+        if (typeof window.openRecidivism === 'function') { window.openRecidivism(key); return; }
         toast('Ο υπολογιστής υποτροπής δεν είναι διαθέσιμος.');
     }
 
@@ -330,7 +407,6 @@
             'body.dark .kc.half,body.kl-night .kc.half{color:#86EFAC}',
             'body.dark .kc.off,body.kl-night .kc.off{color:#FDBA74}',
 
-            /* BADGE ΥΠΟΤΡΟΠΗΣ — μόνο όπου προβλέπεται, πατιέται */
             '.kl-rec{display:inline-flex;align-items:center;gap:6px;margin-top:7px;min-height:38px;padding:0 12px;border-radius:10px;border:1.5px solid rgba(217,119,6,.5);background:linear-gradient(120deg,rgba(217,119,6,.16),rgba(217,179,108,.1));color:#8A4B08;font:inherit;font-size:calc(11.5px * var(--kl-scale));font-weight:800;letter-spacing:.2px;cursor:pointer;touch-action:manipulation;transition:transform .12s,background .15s}',
             '.kl-rec svg{width:15px;height:15px;flex:0 0 auto}',
             '.kl-rec:active{transform:scale(.97)}',
@@ -544,7 +620,10 @@
         else document.body.classList.remove('modal-open');
     }
 
-    function closePop() { if (els && els.pop) els.pop.classList.remove('on'); st.pop = null; }
+    function closePop() {
+        if (els && els.pop) { els.pop.classList.remove('on'); els.pop.onclick = null; }
+        st.pop = null;
+    }
 
     function showPop(kind, anchor) {
         if (st.pop === kind) { closePop(); return; }
@@ -585,10 +664,10 @@
         if (!box) return;
         const list = otaCatalog();
         if (!list.length) { setHtml(box, '<div class="kl-note">Η λίστα δήμων φορτώνει ακόμη. Δοκίμασε τον αυτόματο εντοπισμό.</div>'); return; }
-        const nq = norm(q);
+        const nq = nz(q);
         const hits = list.filter(function (o) {
             if (!nq) return true;
-            return norm((o.name || '') + ' ' + (o.code || '')).indexOf(nq) >= 0;
+            return nz((o.name || '') + ' ' + (o.code || '')).indexOf(nq) >= 0;
         }).slice(0, 50);
         if (!hits.length) { setHtml(box, '<div class="kl-note">Δεν βρέθηκε δήμος.</div>'); return; }
         const cur = currentOta();
@@ -796,7 +875,6 @@
             if (!b) return;
             st.theme = b.getAttribute('data-theme');
             applyTheme(); savePrefs(); paintViewTools(); closePop();
-            p.onclick = null;
             if (typeof window.render === 'function') window.render();
         };
     }
@@ -808,9 +886,9 @@
         let s = 0;
         try { if (typeof favorites !== 'undefined' && favorites[v.id]) s += 100000; } catch (e) {}
         s += (counts[v.id] || 0) * 1000;
-        const art = String(v.article || '');
+        const tokens = articleTokens(v.article);
         for (let i = 0; i < COMMON_ARTICLES.length; i++) {
-            if (COMMON_ARTICLES[i].test(art)) { s += 5000 - i * 100; break; }
+            if (tokens.some(function (t) { return COMMON_ARTICLES[i].test(t); })) { s += 5000 - i * 100; break; }
         }
         if (v.category === 'υποτροπή') s -= 3000;
         s += (typeof v.severity === 'number' ? v.severity : 0) * 10;
@@ -883,7 +961,7 @@
 
         const recBadge = rec
             ? '<button type="button" class="kl-rec" onclick="klOpenRecidive(\'' + rec.key + '\')" ' +
-              'title="Άνοιγμα υπολογιστή υποτροπής: ' + esc(rec.label) + '">' +
+              'title="' + esc(rec.label) + ' — άνοιγμα υπολογιστή υποτροπής">' +
               I.repeat + '<span>Έλεγχος υποτροπής</span>' +
               (rec.times.length ? '<span class="rt">' + rec.times.join(' · ') + '</span>' : '') +
               '<span class="rc">' + I.chev + '</span></button>'
@@ -1045,6 +1123,7 @@
 
     window.klPaintBar = paintBar;
     window.klOpenRecidive = openRecidive;
+    window.klRecidiveInfo = recidiveInfo;
     window.klOpenPlace = function () { const b = document.querySelector('[data-pop="addr"]'); if (b) showPop('addr', b); };
     window.klOpenVehicle = function () { const b = document.querySelector('[data-pop="veh"]'); if (b) showPop('veh', b); };
 })();
