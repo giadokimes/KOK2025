@@ -1,9 +1,12 @@
 // ============================================================
-// layout.js — Διάταξη πεδίου (v7, FINAL)
+// layout.js — Διάταξη πεδίου (v9, FINAL)
+// Γραμμή 1: Όχημα · ΟΤΑ · SOS (συμπαγή, σταθερό ύψος)
+// Γραμμή 2: η διεύθυνση ΟΛΟΚΛΗΡΗ, σε δική της λεπτή γραμμή
+// Γραμμή 3: Ταχύτητα/Αλκοόλ · Υποτροπή
+// Τα πεδία αναζήτησης του ota-section μένουν ΜΟΝΙΜΑ κρυμμένα·
+// η επεξεργασία γίνεται από τα popovers της μπάρας.
 // Κάρτα: άρθρο · πρόστιμο · αφαιρέσεις · ΣΕΣΟ πάντα ορατά.
-// Badge «Έλεγχος υποτροπής» ΜΟΝΟ όπου προβλέπεται: ακριβές
-// ταίριασμα άρθρου ΚΑΙ επιβεβαιωμένη εγγραφή υποτροπής στον κατάλογο.
-// Περιγραφή κρυμμένη ανά κάρτα. GPS πρώτης τάξης. Χωρίς emojis.
+// Χωρίς MutationObserver. Χωρίς emojis.
 // ============================================================
 
 (function () {
@@ -29,12 +32,6 @@
         { id: 'night', label: 'Νύχτα',    hint: 'Χωρίς λευκές αναλαμπές' }
     ];
 
-    // ------------------------------------------------------------
-    // ΥΠΟΤΡΟΠΗ — άρθρο 110
-    // tokens: ΑΚΡΙΒΗ άρθρα της βασικής παράβασης (όχι prefix).
-    // find:   λέξεις-κλειδιά για την εύρεση των εγγραφών υποτροπής
-    //         στον κατάλογο. Σειρά = προτεραιότητα (alc_low πριν alc_high).
-    // ------------------------------------------------------------
     const RECIDIVE_RULES = [
         { key: 'alc_low',  label: 'Αλκοόλ 0,50 – 1,10',       tokens: ['46§7α', '46§7β'],
           find: { any: ['0,50', '050'] } },
@@ -100,12 +97,8 @@
     }
     function setHtml(el, h) { if (el && el.__h !== h) { el.__h = h; el.innerHTML = h; } }
     function setTxt(el, t) { if (el && el.__t !== t) { el.__t = t; el.textContent = t; } }
-    function toast(m) { if (typeof window.showToast === 'function') window.showToast(m); }
-    function nz(s) {
-        return String(s || '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '')
-            .replace(/[–—]/g, '-').replace(/\s+/g, ' ').trim();
-    }
-    function flat(s) { return nz(s).replace(/[^0-9a-zα-ω]/g, ''); }
+    function toast(m, d) { if (typeof window.showToast === 'function') window.showToast(m, d); }
+    function nz(s) { return String(s || '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, ''); }
 
     function vehicleKey() {
         try { if (typeof currentVehicle !== 'undefined' && VEH[currentVehicle]) return currentVehicle; } catch (e) {}
@@ -118,6 +111,7 @@
         return null;
     }
     function otaCatalog() {
+        try { if (typeof window.otaListRef === 'function') { const r = window.otaListRef(); if (Array.isArray(r) && r.length) return r; } } catch (e) {}
         try { if (typeof otaList !== 'undefined' && Array.isArray(otaList)) return otaList; } catch (e) {}
         return [];
     }
@@ -167,9 +161,47 @@
     }
 
     // ------------------------------------------------------------
-    // ΑΝΑΛΥΣΗ ΑΡΘΡΟΥ ΣΕ ΑΚΡΙΒΗ TOKENS
-    // "46§7α,β" → 46§7α, 46§7β · "16§5, 16§6" → 16§5, 16§6
+    // ΥΠΟΤΡΟΠΗ
     // ------------------------------------------------------------
+    function recidiveLinks() {
+        const rows = catalog();
+        const stamp = rows.length + ':' + (rows[0] ? rows[0].id : 0) + ':' + (rows[rows.length - 1] ? rows[rows.length - 1].id : 0);
+        if (linkCache && linkStamp === stamp) return linkCache;
+
+        const recs = rows.filter(function (r) { return r && r.category === 'υποτροπή'; });
+        const claimed = {};
+        const byToken = {};
+
+        RECIDIVE_RULES.forEach(function (rule) {
+            const hits = recs.filter(function (r) {
+                if (claimed[r.id]) return false;
+                const hay = nz(r.name), hayF = hay.replace(/[^0-9a-zα-ω]/g, '');
+                const hit = function (k) {
+                    const n = nz(k);
+                    return hay.indexOf(n) >= 0 || hayF.indexOf(n.replace(/[^0-9a-zα-ω]/g, '')) >= 0;
+                };
+                if (rule.find.all && !rule.find.all.every(hit)) return false;
+                if (rule.find.any && !rule.find.any.some(hit)) return false;
+                return true;
+            });
+            if (!hits.length) return;
+            hits.forEach(function (r) { claimed[r.id] = true; });
+            const times = [];
+            hits.forEach(function (r) {
+                const n = nz(r.name);
+                if (/4η|τεταρτη/.test(n)) { if (times.indexOf('4η+') < 0) times.push('4η+'); }
+                else if (/3η|τριτη/.test(n)) { if (times.indexOf('3η') < 0) times.push('3η'); }
+                else if (/2η|δευτερη/.test(n)) { if (times.indexOf('2η') < 0) times.push('2η'); }
+            });
+            const info = { key: rule.key, label: rule.label, ids: hits.map(function (r) { return r.id; }), times: times };
+            rule.tokens.forEach(function (t) { if (!byToken[t]) byToken[t] = info; });
+        });
+
+        linkCache = byToken;
+        linkStamp = stamp;
+        return byToken;
+    }
+
     function articleTokens(raw) {
         let s = nz(raw).replace(/^αρθρο\s*/, '').replace(/\s*§\s*/g, '§');
         if (!s) return [];
@@ -187,50 +219,6 @@
             if (m) { base = null; out.push(m[1]); }
         });
         return out;
-    }
-
-    function keywordHit(hay, hayFlat, kw) {
-        return hay.indexOf(kw) >= 0 || hayFlat.indexOf(flat(kw)) >= 0;
-    }
-    function findMatches(name, spec) {
-        const hay = nz(name), hayFlat = flat(name);
-        if (spec.all && !spec.all.every(function (k) { return keywordHit(hay, hayFlat, k); })) return false;
-        if (spec.any && !spec.any.some(function (k) { return keywordHit(hay, hayFlat, k); })) return false;
-        return true;
-    }
-
-    // Χαρτογράφηση βασικού άρθρου → εγγραφές υποτροπής του καταλόγου.
-    // Χτίζεται μία φορά και ανανεώνεται μόνο αν αλλάξει ο κατάλογος.
-    function recidiveLinks() {
-        const rows = catalog();
-        const stamp = rows.length + ':' + (rows[0] ? rows[0].id : 0) + ':' + (rows[rows.length - 1] ? rows[rows.length - 1].id : 0);
-        if (linkCache && linkStamp === stamp) return linkCache;
-
-        const byToken = {};
-        const recs = rows.filter(function (r) { return r && r.category === 'υποτροπή'; });
-        const claimed = {};
-
-        RECIDIVE_RULES.forEach(function (rule) {
-            const hits = recs.filter(function (r) {
-                if (claimed[r.id]) return false;
-                return findMatches(r.name, rule.find);
-            });
-            if (!hits.length) return;
-            hits.forEach(function (r) { claimed[r.id] = true; });
-            const times = [];
-            hits.forEach(function (r) {
-                const n = nz(r.name);
-                if (/4η|4η και|τεταρτη/.test(n)) { if (times.indexOf('4η+') < 0) times.push('4η+'); }
-                else if (/3η|τριτη/.test(n)) { if (times.indexOf('3η') < 0) times.push('3η'); }
-                else if (/2η|δευτερη/.test(n)) { if (times.indexOf('2η') < 0) times.push('2η'); }
-            });
-            const info = { key: rule.key, label: rule.label, ids: hits.map(function (r) { return r.id; }), times: times };
-            rule.tokens.forEach(function (t) { if (!byToken[t]) byToken[t] = info; });
-        });
-
-        linkCache = byToken;
-        linkStamp = stamp;
-        return byToken;
     }
 
     function recidiveInfo(v) {
@@ -273,7 +261,8 @@
         doc: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><path d="M14 2v6h6"/><path d="M8 13h8M8 17h5"/></svg>',
         bolt: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M13 2L4 14h7l-1 8 9-12h-7z"/></svg>',
         warn: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3l9.5 17H2.5z"/><path d="M12 9.5v4.5"/><circle cx="12" cy="17" r=".9" fill="currentColor"/></svg>',
-        truck: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M2 7h11v9H2z"/><path d="M13 10h4l3 3v3h-7z"/><circle cx="6" cy="18" r="1.8"/><circle cx="17" cy="18" r="1.8"/></svg>'
+        truck: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M2 7h11v9H2z"/><path d="M13 10h4l3 3v3h-7z"/><circle cx="6" cy="18" r="1.8"/><circle cx="17" cy="18" r="1.8"/></svg>',
+        pencil: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 20h9"/><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4z"/></svg>'
     };
 
     // ------------------------------------------------------------
@@ -289,29 +278,43 @@
             'body.kl-on .emergency-bar{display:none!important}',
             'body.kl-on #lpWrap{display:none!important}',
             'body.kl-on #kokVehicleBar{display:none!important}',
+            /* Τα πεδία του ota-section μένουν ΜΟΝΙΜΑ κρυμμένα */
             'body.kl-on .ota-section-toggle{display:none!important}',
-            'body.kl-on .ota-section:not(.open) ~ .ota-card{display:none!important}',
+            'body.kl-on .ota-section-body{display:none!important}',
+            'body.kl-on .ota-card{display:none!important}',
+            'body.kl-on .ota-section{padding:0!important;margin:0!important}',
             'body.kl-on .violation-card .card-top{display:none!important}',
             'body.kl-on .violation-card .card-expand-toggle{display:none!important}',
 
             '.kl-bar{margin:8px 12px 0;padding:8px;background:linear-gradient(118deg,var(--kl-navy) 0%,var(--kl-navy2) 58%,#2A2145 100%);border:1px solid rgba(217,179,108,.42);border-radius:15px;box-shadow:0 4px 16px rgba(11,31,58,.24);max-width:776px}',
             '@media(min-width:800px){.kl-bar{margin-left:auto;margin-right:auto}}',
-            '.kl-row{display:flex;align-items:stretch;gap:6px;min-width:0}',
-            '.kl-chip{display:inline-flex;align-items:center;gap:6px;height:46px;padding:0 11px;border-radius:12px;border:1.5px solid rgba(255,255,255,.18);background:rgba(255,255,255,.08);color:#DCE7F5;font:inherit;font-size:13px;font-weight:800;cursor:pointer;white-space:nowrap;min-width:0;touch-action:manipulation;transition:transform .12s,background .15s}',
+
+            /* Γραμμή 1: συμπαγή κουμπιά σταθερού ύψους */
+            '.kl-row{display:flex;align-items:center;gap:6px;min-width:0}',
+            '.kl-chip{display:inline-flex;align-items:center;justify-content:center;gap:6px;height:46px;padding:0 10px;border-radius:12px;border:1.5px solid rgba(255,255,255,.18);background:rgba(255,255,255,.08);color:#DCE7F5;font:inherit;font-size:13px;font-weight:800;cursor:pointer;white-space:nowrap;min-width:0;touch-action:manipulation;transition:transform .12s,background .15s}',
             '.kl-chip:active{transform:scale(.96)}',
             '.kl-chip svg{width:16px;height:16px;flex:0 0 auto;opacity:.9}',
             '.kl-chip .tx{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;min-width:0}',
             '.kl-chip .cv{width:11px;height:11px;flex:0 0 auto;opacity:.65}',
-            '.kl-chip.veh{flex:0 0 auto;border-color:rgba(217,179,108,.62);background:rgba(217,179,108,.2);color:var(--kl-gold2)}',
-            '.kl-chip.ota{flex:0 0 auto}',
-            '.kl-chip.addr{flex:1 1 auto}',
+            '.kl-chip.veh{flex:1 1 0;border-color:rgba(217,179,108,.62);background:rgba(217,179,108,.2);color:var(--kl-gold2)}',
+            '.kl-chip.ota{flex:1 1 0}',
             '.kl-chip.empty{border-color:rgba(251,191,36,.6);background:rgba(217,119,6,.22);color:#FCD34D}',
-            '.kl-chip.gps{flex:1 1 auto;border-color:rgba(47,128,237,.7);background:linear-gradient(135deg,var(--kl-blue),#123F7A);color:#fff;justify-content:center}',
-            '.kl-chip.sos{flex:0 0 auto;width:52px;padding:0;justify-content:center;background:linear-gradient(135deg,var(--kl-red),#991B1B);border-color:rgba(255,255,255,.4);color:#fff}',
+            '.kl-chip.sos{flex:0 0 auto;width:56px;padding:0;background:linear-gradient(135deg,var(--kl-red),#991B1B);border-color:rgba(255,255,255,.4);color:#fff}',
             '.kl-chip.sos svg{width:22px;height:22px;opacity:1}',
 
+            /* Γραμμή 2: η διεύθυνση ΟΛΟΚΛΗΡΗ, λεπτή, χωρίς κουτί */
+            '.kl-addr{display:flex;align-items:flex-start;gap:7px;width:100%;margin-top:6px;padding:5px 4px 2px;border:0;background:transparent;color:#CFE0F2;font:inherit;font-size:12.5px;font-weight:700;line-height:1.35;cursor:pointer;text-align:left;touch-action:manipulation}',
+            '.kl-addr svg{width:14px;height:14px;flex:0 0 auto;margin-top:2px;color:var(--kl-gold)}',
+            '.kl-addr .tx{flex:1;min-width:0;white-space:normal;word-break:break-word;overflow:visible}',
+            '.kl-addr .cv{width:12px;height:12px;flex:0 0 auto;margin-top:2px;opacity:.55;color:#CFE0F2}',
+            '.kl-addr:active{opacity:.75}',
+            '.kl-addr.gps{align-items:center;justify-content:center;margin-top:7px;padding:0 12px;min-height:44px;border-radius:12px;border:1.5px solid rgba(47,128,237,.7);background:linear-gradient(135deg,var(--kl-blue),#123F7A);color:#fff;font-size:14px;font-weight:800}',
+            '.kl-addr.gps svg{width:18px;height:18px;margin-top:0;color:#fff}',
+            '.kl-addr.gps .tx{flex:0 1 auto;text-align:center;white-space:nowrap}',
+
+            /* Γραμμή 3: quick actions */
             '.kl-quick{display:flex;gap:6px;margin-top:7px}',
-            '.kl-qa{flex:1 1 0;min-width:0;display:flex;align-items:center;justify-content:center;gap:8px;height:52px;border-radius:13px;border:0;font:inherit;font-size:13.5px;font-weight:800;cursor:pointer;touch-action:manipulation;transition:transform .12s;padding:0 8px}',
+            '.kl-qa{flex:1 1 0;min-width:0;display:flex;align-items:center;justify-content:center;gap:8px;height:50px;border-radius:13px;border:0;font:inherit;font-size:13.5px;font-weight:800;cursor:pointer;touch-action:manipulation;transition:transform .12s;padding:0 8px}',
             '.kl-qa svg{width:20px;height:20px;flex:0 0 auto}',
             '.kl-qa:active{transform:scale(.97)}',
             '.kl-qa.speed{background:linear-gradient(135deg,var(--kl-gold),var(--kl-goldd));color:var(--kl-navy)}',
@@ -467,7 +470,7 @@
             '#klIab .cp{background:#fff;color:#991B1B}',
             '#klIab .ds{background:rgba(255,255,255,.16);color:#fff;border:1.5px solid rgba(255,255,255,.35)}',
 
-            '@media(max-width:380px){.kl-chip{font-size:12px;padding:0 9px;height:44px}.kl-chip.sos{width:48px}.kl-qa{font-size:12.5px;height:50px}.kl-fine{font-size:calc(24px * var(--kl-scale))}.kl-bar{margin:8px 8px 0}.kl-ib{width:46px;height:46px}}'
+            '@media(max-width:380px){.kl-chip{font-size:12px;padding:0 8px}.kl-chip.sos{width:50px}.kl-addr{font-size:12px}.kl-qa{font-size:12.5px;height:48px}.kl-fine{font-size:calc(24px * var(--kl-scale))}.kl-bar{margin:8px 8px 0}.kl-ib{width:46px;height:46px}}'
         ].join('\n');
         document.head.appendChild(s);
     }
@@ -518,9 +521,9 @@
             '<div class="kl-row">' +
             '<button type="button" class="kl-chip veh" data-pop="veh" aria-label="Τύπος οχήματος"></button>' +
             '<button type="button" class="kl-chip ota" data-pop="ota" aria-label="Δήμος και κωδικός ΟΤΑ"></button>' +
-            '<button type="button" class="kl-chip addr" data-pop="addr" aria-label="Σημείο ελέγχου"></button>' +
             '<button type="button" class="kl-chip sos" data-sos aria-label="Έκτακτη ανάγκη">' + I.sos + '</button>' +
             '</div>' +
+            '<button type="button" class="kl-addr" data-pop="addr" aria-label="Σημείο ελέγχου"></button>' +
             '<div class="kl-quick">' +
             '<button type="button" class="kl-qa speed" data-qa="calc">' + I.gauge + '<span class="lb">Ταχύτητα / Αλκοόλ</span></button>' +
             '<button type="button" class="kl-qa recid" data-qa="recid">' + I.repeat + '<span class="lb">Υποτροπή</span></button>' +
@@ -707,10 +710,7 @@
         if (!o) return;
         try { localStorage.setItem('kok_selected_ota', JSON.stringify(o)); } catch (e) {}
         try { selectedOta = o; } catch (e) {}
-        const nm = document.getElementById('otaNameDisplay');
-        const cd = document.getElementById('otaCodeDisplay');
-        if (nm) nm.textContent = o.name;
-        if (cd) cd.textContent = o.code;
+        if (typeof window.selectOta === 'function') { try { window.selectOta(o, true); } catch (e) {} }
         closePop();
         paintBar();
         toast('Δήμος: ' + o.name + ' (' + o.code + ')');
@@ -718,12 +718,8 @@
 
     function saveAddress(text) {
         const t = String(text || '').trim();
-        try { localStorage.setItem('kok_last_address', t); } catch (e) {}
-        const el = document.getElementById('addressText');
-        if (el) {
-            el.textContent = t || 'Δεν έχει εντοπιστεί διεύθυνση';
-            el.className = t ? 'address-found' : 'address-placeholder';
-        }
+        if (typeof window.updateAddress === 'function') { try { window.updateAddress(t); } catch (e) {} }
+        else { try { localStorage.setItem('kok_last_address', t); } catch (e) {} }
         closePop();
         paintBar();
         toast(t ? 'Σημείο: ' + t : 'Το σημείο καθαρίστηκε.');
@@ -733,10 +729,8 @@
         const note = els.pop.querySelector('[data-geo-note]');
         const say = function (m, c) { if (note) { note.textContent = m; note.className = 'kl-note' + (c ? ' ' + c : ''); } };
         const fn = kind === 'ota' ? 'detectLocation' : 'detectAddress';
-        const alt = kind === 'ota' ? 'detectAddress' : 'detectLocation';
         let started = false;
         try { if (typeof window[fn] === 'function') { window[fn](); started = true; } } catch (e) {}
-        if (!started) { try { if (typeof window[alt] === 'function') { window[alt](); started = true; } } catch (e) {} }
         if (!started) { say('Ο εντοπισμός δεν είναι διαθέσιμος. Γράψε τη διεύθυνση χειροκίνητα.', 'err'); return; }
 
         say('Λήψη τοποθεσίας… Επίτρεψε την πρόσβαση αν ζητηθεί.');
@@ -770,12 +764,12 @@
         els.ota.title = o ? o.name + ' (' + o.code + ')' : 'Επιλογή δήμου';
         const a = currentAddress();
         if (a) {
-            els.addr.className = 'kl-chip addr';
-            setHtml(els.addr, I.pin + '<span class="tx">' + esc(a) + '</span>' + '<span class="cv">' + I.chev + '</span>');
-            els.addr.title = a;
+            els.addr.className = 'kl-addr';
+            setHtml(els.addr, I.pin + '<span class="tx">' + esc(a) + '</span>' + '<span class="cv">' + I.pencil + '</span>');
+            els.addr.title = a + ' — πάτα για διόρθωση';
         } else {
-            els.addr.className = 'kl-chip addr gps';
-            setHtml(els.addr, I.target + '<span class="tx">Πού βρίσκομαι</span>');
+            els.addr.className = 'kl-addr gps';
+            setHtml(els.addr, I.target + '<span class="tx">Πού βρίσκομαι τώρα</span>');
             els.addr.title = 'Αυτόματος εντοπισμός σημείου';
         }
     }
@@ -915,6 +909,25 @@
         };
         wrapped.__kl = true;
         window.sortData = wrapped;
+    }
+
+    // Όταν ο εντοπισμός δηλώσει «κοντά σε όριο», ανοίγει η επιλογή δήμου
+    function hookToast() {
+        if (typeof window.showToast !== 'function' || window.showToast.__kl) return;
+        const orig = window.showToast;
+        const wrapped = function (msg, dur) {
+            const r = orig.apply(this, arguments);
+            try {
+                if (typeof msg === 'string' && msg.indexOf('Κοντά σε όριο') === 0) {
+                    setTimeout(function () {
+                        if (els && els.ota && !st.pop) showPop('ota', els.ota);
+                    }, 500);
+                }
+            } catch (e) {}
+            return r;
+        };
+        wrapped.__kl = true;
+        window.showToast = wrapped;
     }
 
     // ------------------------------------------------------------
@@ -1070,6 +1083,7 @@
     // ------------------------------------------------------------
     function hook() {
         hookSort();
+        hookToast();
         if (typeof window.renderCard === 'function' && !window.renderCard.__kl) {
             const orig = window.renderCard;
             const w = function (v) { try { return renderCardKL(v); } catch (e) { return orig(v); } };
@@ -1123,7 +1137,7 @@
 
     window.klPaintBar = paintBar;
     window.klOpenRecidive = openRecidive;
-    window.klRecidiveInfo = recidiveInfo;
-    window.klOpenPlace = function () { const b = document.querySelector('[data-pop="addr"]'); if (b) showPop('addr', b); };
-    window.klOpenVehicle = function () { const b = document.querySelector('[data-pop="veh"]'); if (b) showPop('veh', b); };
+    window.klOpenPlace = function () { if (els && els.addr) showPop('addr', els.addr); };
+    window.klOpenVehicle = function () { if (els && els.veh) showPop('veh', els.veh); };
+    window.klOpenOta = function () { if (els && els.ota) showPop('ota', els.ota); };
 })();
