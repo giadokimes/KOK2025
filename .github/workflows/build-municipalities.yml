@@ -1,0 +1,68 @@
+name: Build Municipalities Geo
+
+on:
+  workflow_dispatch:
+    inputs:
+      tolerance:
+        description: "Ανοχή απλοποίησης σε μοίρες (0.0004 ≈ 45 m)"
+        required: false
+        default: "0.0004"
+      source_url:
+        description: "Εναλλακτικό URL πηγής πολυγώνων (κενό = αρχείο του repo)"
+        required: false
+        default: ""
+  push:
+    branches: [main, pwa-update]
+    paths:
+      - "kallikratikoi_dimoi.json"
+      - "ota-data.json"
+      - ".github/scripts/build_municipalities.py"
+      - ".github/workflows/build-municipalities.yml"
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Build και έλεγχος
+        run: |
+          python .github/scripts/build_municipalities.py \
+            --source kallikratikoi_dimoi.json \
+            --fallback-url "${{ inputs.source_url || 'https://raw.githubusercontent.com/giadokimes/KOK2025/pwa-update/kallikratikoi_dimoi.json' }}" \
+            --ota ota-data.json \
+            --out municipalities-geo.json \
+            --report municipalities-report.md \
+            --tolerance ${{ inputs.tolerance || '0.0004' }}
+
+      - name: Αναφορά ως artifact
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: municipalities-report
+          path: |
+            municipalities-report.md
+            municipalities-geo.json
+          retention-days: 30
+
+      - name: Commit αποτελέσματος
+        if: success()
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add municipalities-geo.json municipalities-report.md
+          if git diff --cached --quiet; then
+            echo "Καμία αλλαγή στο γεωχωρικό αρχείο."
+          else
+            git commit -m "Ανανέωση municipalities-geo.json από CI"
+            git push
+          fi
