@@ -1,17 +1,17 @@
 // ============================================================
-// ota.js — Εντοπισμός Δήμου (ΟΤΑ) & Σημείου Ελέγχου (FINAL v2)
+// ota.js — Εντοπισμός Δήμου (ΟΤΑ) & Σημείου Ελέγχου (FINAL v3)
 //
-// Στρώματα εντοπισμού δήμου:
-//   1. Τοπικά πολύγωνα (municipalities-geo.json) — offline, <10ms,
-//      ακρίβεια ορίων <=100m, με δικλείδα επιβεβαίωσης κοντά σε όριο
-//   2. Cloudflare worker (OpenCage) — προεπιλεγμένος, χωρίς ρύθμιση
-//   3. Nominatim direct — backup χωρίς κλειδί, throttle 1/sec
+// ΔΙΟΡΘΩΣΗ v3: Ο δήμος προέρχεται ΠΑΝΤΑ από τα τοπικά πολύγωνα
+// (municipalities-geo.json). Το reverse geocoding (worker/OpenCage
+// ή Nominatim) χρησιμοποιείται ΜΟΝΟ για οδό/αριθμό/περιοχή.
+// Το "city" του reverse (π.χ. "Θεσσαλονίκη" για Καλαμαριά)
+// ΔΕΝ χρησιμοποιείται ποτέ για τον ΟΤΑ όταν υπάρχει πολύγωνο.
+//
+// Στρώματα:
+//   1. Τοπικά πολύγωνα — offline, <10ms, όρια <=100m, δικλείδα ορίου
+//   2. Worker (OpenCage) — μόνο για οδό/περιοχή
+//   3. Nominatim direct — backup για οδό/περιοχή
 //   4. Χειροκίνητη επιλογή — πάντα διαθέσιμη
-//
-// Η διεύθυνση δεν αποτυγχάνει αν υπάρχει έστω περιοχή/πόλη:
-// αποθηκεύεται ως "Περιοχή: X" αντί για σφάλμα.
-//
-// Διατηρεί όλα τα global ονόματα που καλούν τα υπόλοιπα modules.
 // ============================================================
 
 (function () {
@@ -225,8 +225,14 @@
         return null;
     }
 
+    function otaFromLocal(m) {
+        if (!m) return null;
+        return otaList.find(function (x) { return String(x.code) === m.c; }) ||
+               { name: m.n, code: m.c };
+    }
+
     // ------------------------------------------------------------
-    // REVERSE GEOCODING — worker (OpenCage) με fallback Nominatim
+    // REVERSE GEOCODING — ΜΟΝΟ για οδό/περιοχή, ΠΟΤΕ για ΟΤΑ
     // ------------------------------------------------------------
     function throttle() {
         const wait = MIN_GAP_MS - (Date.now() - lastNetCall);
@@ -241,14 +247,9 @@
                      a.square || a.cycleway || a.quay || '';
         const num = a.house_number || '';
         const area = a.suburb || a.quarter || a.neighbourhood || a.city_district || '';
-        const city = a.city || a.town || a.village || a.municipality || '';
-        const muniName = a.municipality || a.city || a.town || a.village || a.county || '';
+        const city = a.city || a.town || a.village || '';
         if (!road && !area && !city && !json.display_name) return null;
-        return {
-            road: road, num: num, area: area, city: city,
-            muniName: muniName,
-            display: json.display_name || ''
-        };
+        return { road: road, num: num, area: area, city: city, display: json.display_name || '' };
     }
 
     function tryUrl(url) {
@@ -335,6 +336,19 @@
     }
 
     // ------------------------------------------------------------
+    // ΣΥΝΘΕΣΗ ΔΙΕΥΘΥΝΣΗΣ
+    // placeName = η ΑΞΙΟΠΙΣΤΗ πηγή (περιοχή από πολύγωνο ή suburb),
+    // ΠΟΤΕ το city του reverse όταν υπάρχει πολύγωνο.
+    // ------------------------------------------------------------
+    function buildLine(rv, placeName) {
+        const road = rv && rv.road ? rv.road + (rv.num ? ' ' + rv.num : '') : '';
+        const area = rv && rv.area ? rv.area : '';
+        if (road) return [road, placeName || area].filter(Boolean).join(', ');
+        if (area || placeName) return 'Περιοχή: ' + (area || placeName);
+        return '';
+    }
+
+    // ------------------------------------------------------------
     // ΚΥΡΙΕΣ ΡΟΕΣ
     // ------------------------------------------------------------
     function setBusy(btn, on) {
@@ -356,9 +370,7 @@
         const names = res.candidates.map(function (m) { return m.n; }).join(' / ');
         toast('Κοντά σε όριο: ' + names + '. Επιβεβαίωσε τον δήμο.', 4000);
         openSection();
-        paintSuggestionList(res.candidates.map(function (m) {
-            return otaList.find(function (o) { return String(o.code) === m.c; }) || { name: m.n, code: m.c };
-        }));
+        paintSuggestionList(res.candidates.map(function (m) { return otaFromLocal(m); }).filter(Boolean));
     }
 
     function detectLocation() {
@@ -372,24 +384,22 @@
                 const lon = pos.coords.longitude, lat = pos.coords.latitude, acc = pos.coords.accuracy || 0;
                 const res = locateLocal(lon, lat, acc);
                 if (res.found) {
-                    const o = otaList.find(function (x) { return String(x.code) === res.found.c; }) ||
-                              { name: res.found.n, code: res.found.c };
+                    const o = otaFromLocal(res.found);
                     selectOta(o, true);
                     if (res.ambiguous) confirmBorder(res);
                     else toast('Δήμος: ' + o.name + ' (' + o.code + ') · τοπικά, ±' + Math.round(acc) + 'm');
                     return;
                 }
+                // Εκτός πολυγώνων: τελευταία προσπάθεια από reverse (μόνο όνομα δήμου)
                 return reverseGeocode(lat, lon).then(function (rv) {
-                    if (rv && rv.muniName) {
-                        const o = matchOtaByName(rv.muniName);
+                    if (rv && rv.area) {
+                        const o = matchOtaByName(rv.area);
                         if (o) { selectOta(o); return; }
                     }
                     if (res.nearest && res.nearest.length) {
                         toast('Ο εντοπισμός δεν είναι σίγουρος. Επίλεξε δήμο:', 4000);
                         openSection();
-                        paintSuggestionList(res.nearest.map(function (n) {
-                            return otaList.find(function (o) { return String(o.code) === n.m.c; }) || { name: n.m.n, code: n.m.c };
-                        }));
+                        paintSuggestionList(res.nearest.map(function (n) { return otaFromLocal(n.m); }).filter(Boolean));
                         return;
                     }
                     toast('Δεν βρέθηκε δήμος. Επίλεξε χειροκίνητα.', 4000);
@@ -411,24 +421,47 @@
         setBusy(btn, true);
         getPos()
             .then(function (pos) {
-                const lat = pos.coords.latitude, lon = pos.coords.longitude;
-                return reverseGeocode(lat, lon).then(function (rv) {
-                    if (rv && (rv.road || rv.area || rv.city)) {
-                        const line = rv.road
-                            ? [rv.road + (rv.num ? ' ' + rv.num : ''), rv.city].filter(Boolean).join(', ')
-                            : 'Περιοχή: ' + [rv.area || rv.city].filter(Boolean).join(', ');
-                        saveAddress(line);
-                        if (!selectedOta && rv.muniName) {
-                            const o = matchOtaByName(rv.muniName);
-                            if (o) selectOta(o, true);
-                        }
-                        if (!rv.road) toast('Βρέθηκε περιοχή χωρίς οδό. Συμπλήρωσε την οδό αν τη γνωρίζεις.', 4000);
-                        return;
-                    }
-                    logErr('detectAddress: καμία οδός/περιοχή στην απάντηση');
-                    toast('Δεν βρέθηκε οδός στο σημείο. Γράψέ τη χειροκίνητα ή πάτα ξανά εντοπισμό σε ανοιχτό χώρο.');
-                    openSection();
-                });
+                const lat = pos.coords.latitude, lon = pos.coords.longitude, acc = pos.coords.accuracy || 0;
+                // 1) Δήμος ΜΟΝΟ από τα τοπικά πολύγωνα
+                return loadOtaList()
+                    .then(function () { return loadGeo().catch(function () { return null; }); })
+                    .then(function () {
+                        const local = geo ? locateLocal(lon, lat, acc) : null;
+                        // 2) Οδός/περιοχή από reverse geocoding
+                        return reverseGeocode(lat, lon).then(function (rv) {
+                            if (local && local.found) {
+                                const o = otaFromLocal(local.found);
+                                selectOta(o, true);
+                                if (local.ambiguous) confirmBorder(local);
+                                // Περιοχή: προτίμησε suburb του reverse, αλλιώς το όνομα του δήμου
+                                const place = (rv && rv.area) || o.name;
+                                const line = buildLine(rv, place);
+                                if (line) {
+                                    saveAddress(line);
+                                    if (!rv || !rv.road) toast('Βρέθηκε περιοχή χωρίς οδό. Συμπλήρωσε την οδό αν τη γνωρίζεις.', 4000);
+                                } else {
+                                    toast('Δήμος: ' + o.name + ' (' + o.code + '). Η οδός γράφεται χειροκίνητα.');
+                                    openSection();
+                                }
+                                return;
+                            }
+                            // Εκτός πολυγώνων: fallback — περιοχή από reverse, με προειδοποίηση
+                            if (rv && rv.area) {
+                                const o = matchOtaByName(rv.area);
+                                if (o) {
+                                    selectOta(o, true);
+                                    toast('Δήμος από όνομα περιοχής (όχι από όρια). Επιβεβαίωσε.', 4000);
+                                }
+                            }
+                            const line = buildLine(rv, (rv && rv.area) || '');
+                            if (line) saveAddress(line);
+                            else {
+                                logErr('detectAddress: καμία οδός/περιοχή στην απάντηση');
+                                toast('Δεν βρέθηκε οδός στο σημείο. Γράψέ τη χειροκίνητα ή πάτα ξανά σε ανοιχτό χώρο.');
+                            }
+                            openSection();
+                        });
+                    });
             })
             .catch(function (e) {
                 if (e && e.code === 1) toast('Δεν δόθηκε άδεια τοποθεσίας.');
