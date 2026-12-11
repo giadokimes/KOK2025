@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 # ============================================================
-# build_municipalities.py (v5) — Γεωχωρικό αρχείο ΟΤΑ για τοπικό
+# build_municipalities.py (v6) — Γεωχωρικό αρχείο ΟΤΑ για τοπικό
 # (offline) εντοπισμό δήμου από GPS.
 #
 # Συμβόλαιο ακρίβειας: απλοποίηση ΕΩΣ 100 m, ΠΟΤΕ πάνω.
@@ -9,6 +9,10 @@
 #   - απόρριψη νησίδων με κλιμακωτό κατώφλι εμβαδού
 #   - ο μεγαλύτερος δακτύλιος κάθε δήμου διατηρείται πάντα
 # Αν το αρχείο ξεπερνά τον προϋπολογισμό: ΣΦΑΛΜΑ, όχι υποβάθμιση.
+#
+# Συμβατότητα: η παλιά παράμετρος --tolerance (μοίρες) γίνεται
+# δεκτή αλλά αγνοείται με ειδοποίηση· ισχύει το συμβόλαιο 100 m
+# ή ό,τι οριστεί μέσω --tolerance-m (με κλείδωμα στο [10, 100]).
 #
 # Μόνο standard library.
 # ============================================================
@@ -36,6 +40,7 @@ GEOM_KEYS = ("p", "polygons", "rings", "coords", "geometry", "geom")
 
 QUANT = 10000            # 1e-4 μοιρών ~ 11 m
 TOL_CAP_M = 100.0        # σκληρό ανώτατο όριο απλοποίησης
+TOL_MIN_M = 10.0         # κάτω όριο (κάτω από αυτό δεν έχει νόημα)
 ISLET_STEPS = (0.05, 0.2, 0.5, 1.0, 2.0)   # km²
 
 GRS80_A = 6378137.0
@@ -332,7 +337,7 @@ def bbox_of_decoded(rings):
 # ΦΟΡΤΩΣΗ ΠΗΓΩΝ
 # ------------------------------------------------------------
 def fetch(url):
-    req = urllib.request.Request(url, headers={"User-Agent": "kok-municipalities-build/5.0"})
+    req = urllib.request.Request(url, headers={"User-Agent": "kok-municipalities-build/6.0"})
     with urllib.request.urlopen(req, timeout=180) as r:
         return r.read().decode("utf-8")
 
@@ -475,7 +480,16 @@ def main():
     ap.add_argument("--out", default="municipalities-geo.json")
     ap.add_argument("--report", default="municipalities-report.md")
     ap.add_argument("--max-bytes", type=int, default=4_000_000)
+    ap.add_argument("--tolerance-m", type=float, default=TOL_CAP_M,
+                    help="Ανοχή απλοποίησης σε μέτρα (10-100). Προεπιλογή 100.")
+    # Παρωχημένη παράμετρος του workflow: γίνεται δεκτή, αγνοείται.
+    ap.add_argument("--tolerance", type=float, default=None, help=argparse.SUPPRESS)
     args = ap.parse_args()
+
+    tol_m = min(max(args.tolerance_m, TOL_MIN_M), TOL_CAP_M)
+    if args.tolerance is not None:
+        print(f"ΠΡΟΕΙΔΟΠΟΙΗΣΗ: Η παράμετρος --tolerance (μοίρες) είναι παρωχημένη και αγνοείται. "
+              f"Ισχύει συμβόλαιο ακρίβειας: {tol_m:.0f} m.")
 
     src = args.source
     if not (src.startswith("http") or os.path.exists(src)) and args.fallback_url:
@@ -486,17 +500,16 @@ def main():
     overrides = load_overrides(args.overrides)
     crs = "ΕΓΣΑ'87 (EPSG:2100) -> WGS84" if projected_count else "WGS84"
     print(f"Πολύγωνα: {len(polys)} · Δήμοι λίστας: {len(ota)} · Προβολή: {crs} · "
-          f"Ανοχή: {TOL_CAP_M:.0f} m (σταθερή)")
+          f"Ανοχή: {tol_m:.0f} m (σταθερή, όριο {TOL_CAP_M:.0f} m)")
 
     matched, unmatched, leftovers = match_lists(ota, polys, overrides)
 
-    # Απλοποίηση ΜΙΑ φορά, στο προβολικό ή γεωγραφικό επίπεδο, με tol <= 100 m
     prepared = []
     pts_before = 0
     for m in matched:
         rings_in = m["poly"]["rings"]
         projected = m["poly"]["projected"]
-        tol = TOL_CAP_M if projected else TOL_CAP_M / 111_320.0
+        tol = tol_m if projected else tol_m / 111_320.0
         pts_before += sum(len(r) for r in rings_in)
         simp = [simplify_ring(r, tol) for r in rings_in]
         if projected:
@@ -514,34 +527,31 @@ def main():
     blob, used_islet, enc_points = None, None, 0
     for islet in ISLET_STEPS:
         muni_out, enc_points = [], 0
-        decoded_for_tests = []
         for pr in prepared:
-            keep_rings, keep_dec = [], []
+            keep_rings = []
             for i, r in enumerate(pr["rings"]):
                 if i != pr["largest"] and pr["areas"][i] < islet:
                     continue
                 enc = encode_ring(r)
                 if not enc:
                     continue
-                flat, q = enc
-                keep_rings.append(flat)
-                keep_dec.append(decode_ring(flat))
-                enc_points += len(q)
+                keep_rings.append(enc[0])
+                enc_points += len(enc[1])
             if not keep_rings:
                 continue
+            rings_dec = [decode_ring(flat) for flat in keep_rings]
             muni_out.append({
                 "c": pr["row"]["code"],
                 "n": pr["row"]["name"],
-                "b": bbox_of_decoded(keep_dec),
+                "b": bbox_of_decoded(rings_dec),
                 "p": keep_rings,
             })
-            decoded_for_tests.append((pr["row"]["name"], keep_dec))
         muni_out.sort(key=lambda x: x["c"])
         payload = {
             "v": 2,
             "enc": "delta1e4",
             "crs": "WGS84",
-            "tol_m": TOL_CAP_M,
+            "tol_m": tol_m,
             "islet_km2": islet,
             "gen": date.today().isoformat(),
             "src": os.path.basename(src) if not src.startswith("http") else src,
@@ -557,16 +567,6 @@ def main():
     with open(args.out, "w", encoding="utf-8") as f:
         f.write(blob)
     size = len(blob.encode("utf-8"))
-
-    # Δοκιμές εντοπισμού επί των αποκωδικοποιημένων πολυγώνων
-    decoded_map = {}
-    for pr in prepared:
-        rings_dec = []
-        for r in pr["rings"]:
-            enc = encode_ring(r)
-            if enc:
-                rings_dec.append(decode_ring(enc[0]))
-        decoded_map[pr["row"]["code"]] = (pr["row"]["name"], rings_dec, pr["areas"], pr["largest"])
 
     tests, ok_tests = [], True
     for lon, lat, want in TEST_POINTS:
@@ -591,12 +591,12 @@ def main():
         errors.append("αποτυχία δοκιμών point-in-polygon")
     if not size_ok:
         errors.append(
-            f"μέγεθος {size:,} bytes > όριο {args.max_bytes:,} ΜΕ ανοχή ήδη στο όριο των "
-            f"{TOL_CAP_M:.0f} m. Δεν υποβαθμίζουμε όρια: αυξήστε --max-bytes ή το όριο νησίδων.")
+            f"μέγεθος {size:,} bytes > όριο {args.max_bytes:,} ΜΕ ανοχή ήδη στο συμβόλαιο των "
+            f"{tol_m:.0f} m. Δεν υποβαθμίζουμε όρια: αυξήστε --max-bytes ή το όριο νησίδων.")
 
     lines = ["# Αναφορά αντιστοίχισης δήμων", ""]
     lines.append(f"- Πηγή: `{src}` · Προβολή: {crs}")
-    lines.append(f"- Ανοχή απλοποίησης: **{TOL_CAP_M:.0f} m (σταθερό ανώτατο όριο)**")
+    lines.append(f"- Ανοχή απλοποίησης: **{tol_m:.0f} m (συμβόλαιο, όριο {TOL_CAP_M:.0f} m)**")
     lines.append(f"- Κατώφλι νησίδων που εφαρμόστηκε: **{used_islet} km²** (ο μεγαλύτερος δακτύλιος κάθε δήμου διατηρείται πάντα)")
     lines.append(f"- Κωδικοποίηση: delta ακεραίων, βήμα 1e-4 μοιρών (~11 m)")
     lines.append(f"- Δήμοι λίστας: **{len(ota)}** · Πολύγωνα πηγής: **{len(polys)}** · Αντιστοιχίστηκαν: **{len(matched)}**")
@@ -643,7 +643,7 @@ def main():
         f.write("\n".join(lines))
 
     print(f"matched={len(matched)} unmatched={len(unmatched)} leftovers={len(leftovers)} "
-          f"points={pts_before}->{enc_points} bytes={size} islet={used_islet}")
+          f"points={pts_before}->{enc_points} bytes={size} islet={used_islet} tol={tol_m:.0f}m")
     for lon, lat, want, got, res in tests:
         print(f"  test {lon},{lat} -> {got} [{res}]")
     if errors:
