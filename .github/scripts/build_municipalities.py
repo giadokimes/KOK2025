@@ -1,16 +1,13 @@
 #!/usr/bin/env python3
 # ============================================================
-# build_municipalities.py — Παραγωγή βελτιστοποιημένου γεωχωρικού
-# αρχείου ΟΤΑ για τοπικό (offline) εντοπισμό δήμου από GPS.
+# build_municipalities.py (v2) — Παραγωγή βελτιστοποιημένου
+# γεωχωρικού αρχείου ΟΤΑ για τοπικό (offline) εντοπισμό δήμου.
 #
-# Κάνει:
-#   1. Φόρτωση πολυγώνων (compact JSON ή GeoJSON, από repo ή URL)
-#   2. Αντιστοίχιση με τη λίστα κωδικών ΟΤΑ (ota-data.json)
-#   3. Απλοποίηση Douglas-Peucker + bounding boxes + στρογγυλοποίηση
-#   4. Αυτοέλεγχο point-in-polygon με γνωστά σημεία
-#   5. Αναφορά Markdown + exit code για το CI
+# v2: loader αγνωστικός ως προς ονόματα πεδίων και βάθος
+#     παρενθέσεων· διαγνωστικά στο log· φρουρός προβολικών
+#     συντεταγμένων· σαφής αποτυχία αντί σιωπηλό άδειο.
 #
-# Μόνο standard library. Χωρίς shapely/pyproj.
+# Μόνο standard library.
 # ============================================================
 
 import argparse
@@ -26,19 +23,25 @@ from datetime import date
 STOP_PREFIX = ("ΔΗΜΟΣ",)
 GENITIVE_ENDINGS = ("ΕΩΝ", "ΩΝ", "ΗΣ", "ΑΣ", "ΟΣ", "ΟΥ", "Η", "Α")
 
+NAME_KEYS = ("n", "name", "NAME", "Name", "dimos", "DIMOS", "dimos_name",
+             "DIMOS_NAME", "dmos_name", "label", "LABEL", "onoma", "ONOMA",
+             "municipality", "MUNICIPALITY")
+CODE_KEYS = ("c", "code", "CODE", "Code", "ota_code", "OTA_CODE", "id_code",
+             "mkod", "kod", "KOD")
+GEOM_KEYS = ("p", "polygons", "rings", "coords", "geometry", "geom")
+
 TEST_POINTS = [
-    # (lon, lat, αναμενόμενος κορμός ονόματος)
-    (22.94440, 40.58230, "ΚΑΛΑΜΑΡΙ"),      # Καλαμαριά
-    (22.94000, 40.64000, "ΘΕΣΣΑΛΟΝΙΚ"),    # Θεσσαλονίκη
-    (23.72750, 37.98380, "ΑΘΗΝ"),          # Αθήνα
-    (25.14420, 35.33870, "ΗΡΑΚΛΕΙ"),       # Ηράκλειο
-    (21.73400, 38.24600, "ΠΑΤΡ"),          # Πάτρα
-    (22.42000, 39.63900, "ΛΑΡΙΣ"),         # Λάρισα
+    (22.94440, 40.58230, "ΚΑΛΑΜΑΡΙ"),
+    (22.94000, 40.64000, "ΘΕΣΣΑΛΟΝΙΚ"),
+    (23.72750, 37.98380, "ΑΘΗΝ"),
+    (25.14420, 35.33870, "ΗΡΑΚΛΕΙ"),
+    (21.73400, 38.24600, "ΠΑΤΡ"),
+    (22.42000, 39.63900, "ΛΑΡΙΣ"),
 ]
 
 
 # ------------------------------------------------------------
-# ΒΟΗΘΗΤΙΚΑ ΟΝΟΜΑΤΩΝ
+# ΟΝΟΜΑΤΑ
 # ------------------------------------------------------------
 def strip_accents(s):
     s = unicodedata.normalize("NFD", str(s or "").upper())
@@ -68,9 +71,68 @@ def stem_name(s):
     return "".join(out)
 
 
+def pick(d, keys):
+    for k in keys:
+        if isinstance(d, dict) and d.get(k) not in (None, ""):
+            return d[k]
+    return None
+
+
 # ------------------------------------------------------------
 # ΓΕΩΜΕΤΡΙΑ
 # ------------------------------------------------------------
+def depth_of(x):
+    d = 0
+    while isinstance(x, list):
+        d += 1
+        if not x:
+            return d
+        x = x[0]
+    return d
+
+
+def normalize_rings(coords):
+    """Δέχεται ring / polygon / multipolygon και επιστρέφει λίστα δακτυλίων."""
+    if not isinstance(coords, list) or not coords:
+        return []
+    d = depth_of(coords)
+    if d == 2:
+        return [coords]
+    if d == 3:
+        return list(coords)
+    if d == 4:
+        return [ring for poly in coords for ring in poly]
+    if d == 5:
+        return [ring for m in coords for poly in m for ring in poly]
+    return []
+
+
+def rings_are_projected(rings):
+    for r in rings:
+        for pt in r[:8]:
+            try:
+                x, y = float(pt[0]), float(pt[1])
+            except (TypeError, ValueError, IndexError):
+                continue
+            if abs(x) > 180.0 or abs(y) > 90.0:
+                return True
+    return False
+
+
+def clean_rings(rings):
+    out = []
+    for r in rings:
+        rr = []
+        for pt in r:
+            try:
+                rr.append((float(pt[0]), float(pt[1])))
+            except (TypeError, ValueError, IndexError):
+                continue
+        if len(rr) >= 4:
+            out.append(rr)
+    return out
+
+
 def ring_area(ring):
     a = 0.0
     n = len(ring)
@@ -96,7 +158,6 @@ def perp_dist2(p, a, b):
 
 
 def simplify_ring(ring, tol):
-    """Επαναληπτικός Douglas-Peucker για κλειστό δακτύλιο."""
     n = len(ring)
     if n <= 5:
         return [list(p) for p in ring]
@@ -147,64 +208,101 @@ def bbox_of_rings(rings):
 
 
 # ------------------------------------------------------------
-# ΦΟΡΤΩΣΗ ΠΗΓΩΝ
+# ΦΟΡΤΩΣΗ ΠΗΓΩΝ — αγνωστική
 # ------------------------------------------------------------
 def fetch(url):
-    req = urllib.request.Request(url, headers={"User-Agent": "kok-municipalities-build/1.0"})
-    with urllib.request.urlopen(req, timeout=120) as r:
+    req = urllib.request.Request(url, headers={"User-Agent": "kok-municipalities-build/2.0"})
+    with urllib.request.urlopen(req, timeout=180) as r:
         return r.read().decode("utf-8")
+
+
+def record_from_dict(d):
+    """Προσπαθεί να βγάλει (name, code, rings) από ένα dict οποιασδήποτε μορφής."""
+    if not isinstance(d, dict):
+        return None
+    name = pick(d, NAME_KEYS)
+    code = pick(d, CODE_KEYS)
+    props = d.get("properties")
+    if name is None and isinstance(props, dict):
+        name = pick(props, NAME_KEYS)
+        code = code or pick(props, CODE_KEYS)
+    coords = None
+    for k in GEOM_KEYS:
+        v = d.get(k)
+        if isinstance(v, dict):
+            v = v.get("coordinates")
+        if isinstance(v, list) and v:
+            coords = v
+            break
+    if props is None and name is None and coords is None:
+        return None
+    rings = normalize_rings(coords) if coords else []
+    if name is None or not rings:
+        return None
+    return {"name": str(name), "code": str(code) if code is not None else "", "rings": rings}
 
 
 def load_polygons(path_or_url):
     raw = fetch(path_or_url) if path_or_url.startswith("http") else open(path_or_url, encoding="utf-8").read()
     doc = json.loads(raw)
 
+    candidates = []
+    if isinstance(doc, list):
+        candidates = doc
+    elif isinstance(doc, dict):
+        if isinstance(doc.get("features"), list):
+            candidates = doc["features"]
+        else:
+            for v in doc.values():
+                if isinstance(v, list) and v and isinstance(v[0], dict):
+                    candidates = v
+                    break
+
     items = []
-    if isinstance(doc, dict) and "features" in doc:
-        for f in doc["features"]:
-            props = f.get("properties") or {}
-            geom = f.get("geometry") or {}
-            name = None
-            code = None
-            for k in ("name", "NAME", "dimos", "DIMOS", "dmos_name", "LABEL", "label"):
-                if props.get(k):
-                    name = props[k]
-                    break
-            for k in ("code", "CODE", "ota_code", "OTA_CODE", "c", "id_code"):
-                if props.get(k):
-                    code = str(props[k])
-                    break
-            coords = geom.get("coordinates") or []
-            gtype = geom.get("type")
-            rings = []
-            if gtype == "Polygon":
-                rings = [r for r in coords]
-            elif gtype == "MultiPolygon":
-                rings = [r for poly in coords for r in poly]
-            if name and rings:
-                items.append({"name": str(name), "code": code, "rings": rings})
-    elif isinstance(doc, dict) and "municipalities" in doc:
-        for m in doc["municipalities"]:
-            rings = [r for r in m.get("p", [])]
-            if m.get("n") and rings:
-                items.append({"name": m["n"], "code": str(m.get("c") or ""), "rings": rings})
-    elif isinstance(doc, list):
-        for m in doc:
-            rings = [r for r in m.get("p", [])]
-            if m.get("n") and rings:
-                items.append({"name": m["n"], "code": str(m.get("c") or ""), "rings": rings})
-    else:
-        raise SystemExit("Αναγνωρίσιμη μορφή; αναμένεται GeoJSON FeatureCollection ή λίστα με c/n/p.")
+    projected = False
+    for c in candidates:
+        rec = record_from_dict(c)
+        if not rec:
+            continue
+        rings = clean_rings(rec["rings"])
+        if not rings:
+            continue
+        if rings_are_projected(rings):
+            projected = True
+            continue
+        rec["rings"] = [r for r in rings if ring_area(r) > 1e-9]
+        if rec["rings"]:
+            items.append(rec)
+
+    if projected and not items:
+        raise SystemExit(
+            "ΣΦΑΛΜΑ: Οι συντεταγμένες της πηγής είναι ΠΡΟΒΟΛΙΚΕΣ (μέτρα, όχι γεωγραφικό πλάτος/μήκος). "
+            "Χρειάζεται αρχείο σε WGS84 (EPSG:4326)."
+        )
+    if not items and candidates:
+        first = candidates[0]
+        keys = list(first.keys()) if isinstance(first, dict) else type(first).__name__
+        props = first.get("properties") if isinstance(first, dict) else None
+        raise SystemExit(
+            "ΣΦΑΛΜΑ: Βρέθηκαν %d εγγραφές αλλά καμία δεν είχε αναγνωρίσιμο όνομα+γεωμετρία. "
+            "Κλειδιά πρώτης εγγραφής: %s | Κλειδιά properties: %s"
+            % (len(candidates), keys, list(props.keys()) if isinstance(props, dict) else props)
+        )
+    if projected:
+        print(f"ΠΡΟΕΙΔΟΠΟΙΗΣΗ: {sum(1 for _ in []) or ''}παράλειψη προβολικών πολυγώνων")
     return items
 
 
 def load_ota_list(path):
     doc = json.load(open(path, encoding="utf-8"))
-    rows = doc if isinstance(doc, list) else doc.get("municipalities", [])
+    rows = doc if isinstance(doc, list) else (doc.get("municipalities") or doc.get("ota") or [])
     out = []
     for r in rows:
-        if isinstance(r, dict) and r.get("name") and r.get("code"):
-            out.append({"name": str(r["name"]), "code": str(r["code"])})
+        if isinstance(r, dict):
+            name = pick(r, ("name", "n", "NAME", "dimos", "DIMOS"))
+            code = pick(r, ("code", "c", "CODE", "ota_code"))
+            if name and code:
+                out.append({"name": str(name), "code": str(code)})
     return out
 
 
@@ -262,22 +360,25 @@ def main():
     src = args.source
     if not (src.startswith("http") or os.path.exists(src)) and args.fallback_url:
         src = args.fallback_url
+    print(f"Πηγή πολυγώνων: {src}")
     polys = load_polygons(src)
     ota = load_ota_list(args.ota)
+    print(f"Πολύγωνα που διαβάστηκαν: {len(polys)} · Δήμοι στη λίστα: {len(ota)}")
+    if polys:
+        p0 = polys[0]
+        print(f"Δείγμα: name={p0['name']!r} code={p0['code']!r} rings={len(p0['rings'])} "
+              f"first_pt={p0['rings'][0][0]}")
 
     matched, unmatched, leftovers = match_lists(ota, polys)
 
     pts_before = pts_after = 0
     muni_out = []
     for m in matched:
-        rings_in = [[(float(p[0]), float(p[1])) for p in r] for r in m["poly"]["rings"]]
-        rings_in = [r for r in rings_in if len(r) >= 4 and ring_area(r) > 1e-9]
-        if not rings_in:
-            continue
+        rings_in = m["poly"]["rings"]
         pts_before += sum(len(r) for r in rings_in)
         rings_out = [simplify_ring(r, args.tolerance) for r in rings_in]
         rings_out = [r for r in rings_out if len(r) >= 4 and ring_area(r) > 1e-9] or rings_in
-        rings_out = [[ [round(p[0], 5), round(p[1], 5)] for p in r ] for r in rings_out]
+        rings_out = [[[round(p[0], 5), round(p[1], 5)] for p in r] for r in rings_out]
         pts_after += sum(len(r) for r in rings_out)
         muni_out.append({
             "c": m["row"]["code"],
@@ -298,9 +399,7 @@ def main():
     with open(args.out, "w", encoding="utf-8") as f:
         f.write(blob)
 
-    # ---- Αυτοέλεγχοι ----
-    tests = []
-    ok_tests = True
+    tests, ok_tests = [], True
     for lon, lat, want in TEST_POINTS:
         hit = None
         for mu in muni_out:
@@ -324,12 +423,9 @@ def main():
     if not size_ok:
         errors.append(f"μέγεθος {size:,} bytes > όριο {args.max_bytes:,}")
 
-    # ---- Αναφορά ----
-    lines = []
-    lines.append("# Αναφορά αντιστοίχισης δήμων")
-    lines.append("")
+    lines = ["# Αναφορά αντιστοίχισης δήμων", ""]
     lines.append(f"- Πηγή πολυγώνων: `{src}`")
-    lines.append(f"- Δήμοι στη λίστα ΟΤΑ: **{len(ota)}** · Πολύγωνα στην πηγή: **{len(polys)}**")
+    lines.append(f"- Δήμοι στη λίστα ΟΤΑ: **{len(ota)}** · Πολύγωνα που διαβάστηκαν: **{len(polys)}**")
     lines.append(f"- Αντιστοιχίστηκαν: **{len(matched)}** · Χωρίς πολύγωνο: **{len(unmatched)}** · Πολύγωνα χωρίς χρήση: **{len(leftovers)}**")
     lines.append(f"- Σημεία πριν: {pts_before:,} · μετά: {pts_after:,} · μείωση {100.0 * (1 - pts_after / max(pts_before, 1)):.1f}%")
     lines.append(f"- Μέγεθος εξόδου: **{size:,} bytes** (όριο {args.max_bytes:,})")
@@ -352,7 +448,7 @@ def main():
         lines.append("## Πολύγωνα χωρίς χρήση (έλεγχος)")
         lines.append("")
         for p in leftovers[:40]:
-            lines.append(f"- {p['name']}" + (f" ({p['code']})" if p.get('code') else ""))
+            lines.append(f"- {p['name']}" + (f" ({p['code']})" if p.get("code") else ""))
         if len(leftovers) > 40:
             lines.append(f"- …και {len(leftovers) - 40} ακόμη")
         lines.append("")
