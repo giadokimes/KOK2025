@@ -1,218 +1,548 @@
 // ============================================================
-// ota.js — Τοπικός εντοπισμός δήμου από GPS (offline)
-// Χρησιμοποιεί το municipalities-geo.json που παράχθηκε από
-// το build script με ακρίβεια ορίων ≤100 m.
+// ota.js — Εντοπισμός Δήμου (ΟΤΑ) & Σημείου Ελέγχου (FINAL)
+//
+// Στρώματα εντοπισμού δήμου:
+//   1. Τοπικά πολύγωνα (municipalities-geo.json) — offline, <10ms,
+//      ακρίβεια ορίων <=100m, με δικλείδα επιβεβαίωσης κοντά σε όριο
+//   2. Cloudflare worker (OpenCage) — αν έχει ρυθμιστεί URL
+//   3. Nominatim direct — backup χωρίς κλειδί, throttle 1/sec
+//   4. Χειροκίνητη επιλογή — πάντα διαθέσιμη
+//
+// Διατηρεί όλα τα global ονόματα που καλούν τα υπόλοιπα modules:
+//   detectLocation, detectAddress, selectOta, onOtaSearch,
+//   openOtaPicker, closeOtaPicker, getOtaSuggestions, findOtaMatches,
+//   loadSavedAddress, updateAddress
 // ============================================================
 
-import { showToast } from './ui.js';
+(function () {
+    'use strict';
 
-const GEO_FILE = './municipalities-geo.json';
-const DISTANCE_THRESHOLD = 150; // μέτρα από όριο για επιβεβαίωση
+    const GEO_FILE = './municipalities-geo.json';
+    const OTA_FILE = './ota-data.json';
+    const LS_OTA = 'kok_selected_ota';
+    const LS_ADDR = 'kok_last_address';
+    const LS_WORKER = 'kok_geo_worker_url';
+    const BORDER_CONFIRM_M = 150;   // απόσταση από όριο που ζητά επιβεβαίωση
+    const BBOX_MARGIN_DEG = 0.02;   // ~2km για υποψήφιους δήμους
+    const NOMINATIM = 'https://nominatim.openstreetmap.org/reverse';
+    const MIN_GAP_MS = 1100;        // σεβασμός ορίου 1 req/sec
 
-let geoData = null;
-let loadingPromise = null;
+    // Global state (let, συμβατό με υπάρχον κώδικα)
+    let otaList = [];
+    let selectedOta = null;
 
-/**
- * Φόρτωση γεωχωρικών δεδομένων (lazy, cached)
- */
-async function loadGeoData() {
-  if (geoData) return geoData;
-  if (loadingPromise) return loadingPromise;
-  
-  loadingPromise = fetch(GEO_FILE)
-    .then(res => {
-      if (!res.ok) throw new Error(`HTTP ${res.status}`);
-      return res.json();
-    })
-    .then(data => {
-      geoData = data;
-      // Αποκωδικοποίηση delta rings για γρήγορη πρόσβαση
-      geoData.municipalities.forEach(m => {
-        m.rings = m.p.map(decodeRing);
-        delete m.p; // διαγραφή κωδικοποιημένης μορφής
-      });
-      return geoData;
-    })
-    .catch(err => {
-      console.error('Αποτυχία φόρτωσης γεωχωρικών δεδομένων:', err);
-      showToast('Σφάλμα φόρτωσης ορίων δήμων', 'error');
-      throw err;
-    });
-  
-  return loadingPromise;
-}
+    let geo = null;             // {m:[{c,n,b,rings}]}
+    let geoPromise = null;
+    let lastNetCall = 0;
+    let busyLoc = false, busyAddr = false;
 
-/**
- * Αποκωδικοποίηση delta ring από συμπαγή μορφή
- */
-function decodeRing(encoded) {
-  const ring = [[encoded[0] / 10000, encoded[1] / 10000]];
-  let lon = encoded[0], lat = encoded[1];
-  for (let i = 2; i < encoded.length; i += 2) {
-    lon += encoded[i];
-    lat += encoded[i + 1];
-    ring.push([lon / 10000, lat / 10000]);
-  }
-  return ring;
-}
-
-/**
- * Point-in-polygon test (ray casting algorithm)
- */
-function pointInPolygon(lon, lat, polygon) {
-  let inside = false;
-  for (let i = 0, j = polygon.length - 1; i < polygon.length; j = i++) {
-    const xi = polygon[i][0], yi = polygon[i][1];
-    const xj = polygon[j][0], yj = polygon[j][1];
-    
-    if (((yi > lat) !== (yj > lat)) &&
-        (lon < (xj - xi) * (lat - yi) / (yj - yi) + xi)) {
-      inside = !inside;
+    // ------------------------------------------------------------
+    // ΒΟΗΘΗΤΙΚΑ
+    // ------------------------------------------------------------
+    function nz(s) {
+        return String(s == null ? '' : s).toUpperCase()
+            .normalize('NFD').replace(/[\u0300-\u036f]/g, '')
+            .replace(/[^A-ZΑ-Ω0-9\s-]/g, ' ')
+            .replace(/\s+/g, ' ').trim();
     }
-  }
-  return inside;
-}
-
-/**
- * Εύρεση δήμου από συντεταγμένες
- */
-function findMunicipality(lon, lat) {
-  if (!geoData) return null;
-  
-  for (const m of geoData.municipalities) {
-    for (const ring of m.rings) {
-      if (pointInPolygon(lon, lat, ring)) {
-        return m;
-      }
+    function stem(s) {
+        const ends = ['ΕΩΝ', 'ΩΝ', 'ΗΣ', 'ΑΣ', 'ΟΣ', 'ΟΥ', 'Η', 'Α'];
+        return nz(s).replace(/-/g, ' ').split(' ').map(function (t) {
+            for (let i = 0; i < ends.length; i++) {
+                if (t.length > ends[i].length + 2 && t.endsWith(ends[i])) return t.slice(0, -ends[i].length);
+            }
+            return t;
+        }).join('');
     }
-  }
-  return null;
-}
-
-/**
- * Υπολογισμός απόστασης σημείου από πολύγωνο (μέτρα)
- */
-function distanceToPolygon(lon, lat, polygon) {
-  let minDist = Infinity;
-  
-  for (let i = 0; i < polygon.length; i++) {
-    const j = (i + 1) % polygon.length;
-    const dist = pointToSegmentDistance(
-      lon, lat,
-      polygon[i][0], polygon[i][1],
-      polygon[j][0], polygon[j][1]
-    );
-    minDist = Math.min(minDist, dist);
-  }
-  
-  return minDist * 111000; // μετατροπή μοιρών σε μέτρα (προσεγγιστικά)
-}
-
-/**
- * Απόσταση σημείου από ευθύγραμμο τμήμα (σε μοίρες)
- */
-function pointToSegmentDistance(px, py, ax, ay, bx, by) {
-  const dx = bx - ax, dy = by - ay;
-  if (dx === 0 && dy === 0) {
-    return Math.hypot(px - ax, py - ay);
-  }
-  
-  let t = ((px - ax) * dx + (py - ay) * dy) / (dx * dx + dy * dy);
-  t = Math.max(0, Math.min(1, t));
-  
-  const projX = ax + t * dx;
-  const projY = ay + t * dy;
-  
-  return Math.hypot(px - projX, py - projY);
-}
-
-/**
- * Εύρεση πλησιέστερων δήμων (για επιβεβαίωση κοντά σε όρια)
- */
-function findNearestMunicipalities(lon, lat, maxCount = 3) {
-  if (!geoData) return [];
-  
-  const distances = geoData.municipalities.map(m => {
-    let minDist = Infinity;
-    for (const ring of m.rings) {
-      const dist = distanceToPolygon(lon, lat, ring);
-      minDist = Math.min(minDist, dist);
+    function esc(s) {
+        return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) {
+            return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c];
+        });
     }
-    return { municipality: m, distance: minDist };
-  });
-  
-  distances.sort((a, b) => a.distance - b.distance);
-  return distances.slice(0, maxCount);
-}
+    function toast(m) { if (typeof window.showToast === 'function') window.showToast(m); }
+    function setTxt(el, t) { if (el && el.__t !== t) { el.__t = t; el.textContent = t; } }
+    function $(sel) { return document.querySelector(sel); }
+    function $all(sel) { return Array.prototype.slice.call(document.querySelectorAll(sel)); }
 
-/**
- * Κύρια συνάρτηση εντοπισμού
- */
-export async function detectMunicipality(onSuccess, onError) {
-  try {
-    // Έλεγχος υποστήριξης geolocation
-    if (!navigator.geolocation) {
-      throw new Error('Η συσκευή δεν υποστηρίζει εντοπισμό θέσης');
+    function workerUrl() {
+        try {
+            if (window.KOK_GEO_WORKER_URL) return String(window.KOK_GEO_WORKER_URL).replace(/\/+$/, '');
+            const ls = localStorage.getItem(LS_WORKER);
+            if (ls) return ls.replace(/\/+$/, '');
+        } catch (e) {}
+        return '';
     }
-    
-    // Φόρτωση γεωχωρικών δεδομένων
-    await loadGeoData();
-    
-    // Λήψη θέσης GPS
-    const position = await new Promise((resolve, reject) => {
-      navigator.geolocation.getCurrentPosition(
-        pos => resolve(pos),
-        err => reject(err),
-        { enableHighAccuracy: true, timeout: 10000, maximumAge: 0 }
-      );
-    });
-    
-    const { latitude, longitude, accuracy } = position.coords;
-    
-    // Εύρεση δήμου
-    const municipality = findMunicipality(longitude, latitude);
-    
-    if (!municipality) {
-      throw new Error('Δεν βρέθηκε δήμος στη θέση σας');
-    }
-    
-    // Έλεγχος απόστασης από όρια
-    const distance = distanceToPolygon(longitude, latitude, municipality.rings[0]);
-    const threshold = DISTANCE_THRESHOLD + accuracy;
-    
-    if (distance < threshold) {
-      // Κοντά σε όριο — ζητούμε επιβεβαίωση
-      const nearest = findNearestMunicipalities(longitude, latitude, 3);
-      onSuccess({
-        type: 'confirm',
-        municipality,
-        alternatives: nearest.map(n => n.municipality),
-        distance: Math.round(distance),
-        accuracy: Math.round(accuracy)
-      });
-    } else {
-      // Σίγουρος εντοπισμός
-      onSuccess({
-        type: 'found',
-        municipality,
-        distance: Math.round(distance),
-        accuracy: Math.round(accuracy)
-      });
-    }
-    
-  } catch (err) {
-    console.error('Σφάλμα εντοπισμού:', err);
-    onError(err.message || 'Άγνωστο σφάλμα εντοπισμού');
-  }
-}
+    window.kokSetGeoWorker = function (url) {
+        try {
+            if (!url) localStorage.removeItem(LS_WORKER);
+            else localStorage.setItem(LS_WORKER, String(url).replace(/\/+$/, ''));
+            toast(url ? 'Ο worker γεωεντοπισμού αποθηκεύτηκε.' : 'Ο worker γεωεντοπισμού αφαιρέθηκε.');
+        } catch (e) { toast('Δεν ήταν δυνατή η αποθήκευση.'); }
+    };
 
-/**
- * Χειροκίνητη επιλογή δήμου (fallback)
- */
-export function getMunicipalityList() {
-  if (!geoData) return [];
-  return geoData.municipalities.map(m => ({
-    code: m.c,
-    name: m.n
-  }));
-}
+    // ------------------------------------------------------------
+    // ΦΟΡΤΩΣΗ ΔΕΔΟΜΕΝΩΝ
+    // ------------------------------------------------------------
+    function loadOtaList() {
+        if (otaList.length) return Promise.resolve(otaList);
+        return fetch(OTA_FILE, { cache: 'no-cache' })
+            .then(function (r) { return r.ok ? r.json() : []; })
+            .then(function (d) {
+                otaList = Array.isArray(d) ? d : [];
+                return otaList;
+            })
+            .catch(function () { return []; });
+    }
+
+    function decodeRing(flat) {
+        const pts = [[flat[0] / 10000, flat[1] / 10000]];
+        let x = flat[0], y = flat[1];
+        for (let i = 2; i < flat.length; i += 2) {
+            x += flat[i]; y += flat[i + 1];
+            pts.push([x / 10000, y / 10000]);
+        }
+        return pts;
+    }
+
+    function loadGeo() {
+        if (geo) return Promise.resolve(geo);
+        if (geoPromise) return geoPromise;
+        geoPromise = fetch(GEO_FILE, { cache: 'default' })
+            .then(function (r) {
+                if (!r.ok) throw new Error('geo http ' + r.status);
+                return r.json();
+            })
+            .then(function (doc) {
+                const m = (doc && doc.m) || [];
+                geo = m.map(function (d) {
+                    return {
+                        c: String(d.c),
+                        n: String(d.n),
+                        b: d.b,
+                        rings: (d.p || []).map(decodeRing),
+                        stem: stem(d.n)
+                    };
+                });
+                return geo;
+            })
+            .catch(function (e) {
+                geoPromise = null;
+                throw e;
+            });
+        return geoPromise;
+    }
+
+    // ------------------------------------------------------------
+    // ΓΕΩΜΕΤΡΙΑ
+    // ------------------------------------------------------------
+    function pointInRing(lon, lat, ring) {
+        let inside = false;
+        for (let i = 0, j = ring.length - 1; i < ring.length; j = i++) {
+            const xi = ring[i][0], yi = ring[i][1];
+            const xj = ring[j][0], yj = ring[j][1];
+            if ((yi > lat) !== (yj > lat) &&
+                lon < (xj - xi) * (lat - yi) / (yj - yi) + xi) inside = !inside;
+        }
+        return inside;
+    }
+    function pointInMuni(lon, lat, m) {
+        if (lon < m.b[0] || lon > m.b[2] || lat < m.b[1] || lat > m.b[3]) return false;
+        for (let i = 0; i < m.rings.length; i++) {
+            if (pointInRing(lon, lat, m.rings[i])) return true;
+        }
+        return false;
+    }
+    function metersPerDeg(lat) {
+        return { mx: 111320 * Math.cos(lat * Math.PI / 180), my: 110574 };
+    }
+    function distToRingM(lon, lat, ring, k) {
+        let best = Infinity;
+        for (let i = 0, j = ring.length - 1; i < ring.length; j = i++) {
+            const ax = ring[j][0], ay = ring[j][1];
+            const bx = ring[i][0], by = ring[i][1];
+            const dx = (bx - ax) * k.mx, dy = (by - ay) * k.my;
+            const px = (lon - ax) * k.mx, py = (lat - ay) * k.my;
+            const l2 = dx * dx + dy * dy;
+            let t = l2 ? (px * dx + py * dy) / l2 : 0;
+            t = t < 0 ? 0 : (t > 1 ? 1 : t);
+            const qx = t * dx - px, qy = t * dy - py;
+            const d = Math.hypot(qx, qy);
+            if (d < best) best = d;
+        }
+        return best;
+    }
+    function distToMuniM(lon, lat, m, k) {
+        let best = Infinity;
+        for (let i = 0; i < m.rings.length; i++) {
+            const d = distToRingM(lon, lat, m.rings[i], k);
+            if (d < best) best = d;
+        }
+        return best;
+    }
+
+    function locateLocal(lon, lat, accuracy) {
+        const k = metersPerDeg(lat);
+        const inside = [];
+        const near = [];
+        for (let i = 0; i < geo.length; i++) {
+            const m = geo[i];
+            if (lon < m.b[0] - BBOX_MARGIN_DEG || lon > m.b[2] + BBOX_MARGIN_DEG ||
+                lat < m.b[1] - BBOX_MARGIN_DEG || lat > m.b[3] + BBOX_MARGIN_DEG) continue;
+            if (pointInMuni(lon, lat, m)) { inside.push(m); continue; }
+            const d = distToMuniM(lon, lat, m, k);
+            if (d < 2000) near.push({ m: m, d: d });
+        }
+        near.sort(function (a, b) { return a.d - b.d; });
+        if (!inside.length) {
+            return near.length ? { found: null, nearest: near.slice(0, 3) } : { found: null, nearest: [] };
+        }
+        const m = inside[0];
+        const d = distToMuniM(lon, lat, m, k);
+        const candidates = [m];
+        for (let i = 0; i < near.length && candidates.length < 3; i++) candidates.push(near[i].m);
+        return {
+            found: m,
+            distance: d,
+            ambiguous: d < BORDER_CONFIRM_M + (accuracy || 0),
+            candidates: candidates
+        };
+    }
+
+    // ------------------------------------------------------------
+    // ΑΝΤΙΣΤΟΙΧΙΣΗ ΟΝΟΜΑΤΟΣ ΔΗΜΟΥ (για fallback reverse geocoding)
+    // ------------------------------------------------------------
+    function matchOtaByName(name) {
+        if (!name || !otaList.length) return null;
+        const n = nz(name), s = stem(name);
+        for (let i = 0; i < otaList.length; i++) {
+            if (nz(otaList[i].name) === n) return otaList[i];
+        }
+        for (let i = 0; i < otaList.length; i++) {
+            if (stem(otaList[i].name) === s) return otaList[i];
+        }
+        return null;
+    }
+
+    // ------------------------------------------------------------
+    // REVERSE GEOCODING (worker OpenCage -> Nominatim)
+    // ------------------------------------------------------------
+    function throttle() {
+        const wait = MIN_GAP_MS - (Date.now() - lastNetCall);
+        lastNetCall = Date.now() + Math.max(0, wait);
+        return wait > 0 ? new Promise(function (r) { setTimeout(r, wait); }) : Promise.resolve();
+    }
+
+    function parseReverse(json) {
+        if (!json || typeof json !== 'object') return null;
+        const a = json.address || json;
+        const road = a.road || a.pedestrian || a.footway || a.street || '';
+        const num = a.house_number || '';
+        const city = a.city || a.town || a.village || a.municipality || a.suburb || '';
+        const muniName = a.municipality || a.city || a.town || a.village || a.county || '';
+        return {
+            road: road, num: num, city: city,
+            muniName: muniName,
+            display: json.display_name || ''
+        };
+    }
+
+    function reverseGeocode(lat, lon) {
+        const w = workerUrl();
+        const chain = [];
+        if (w) chain.push(w + '/reverse?lat=' + lat + '&lon=' + lon);
+        chain.push(NOMINATIM + '?format=jsonv2&lat=' + lat + '&lon=' + lon +
+            '&zoom=16&addressdetails=1&accept-language=el');
+        return chain.reduce(function (p, url) {
+            return p.then(function (res) {
+                if (res) return res;
+                return throttle()
+                    .then(function () { return fetch(url, { mode: 'cors', cache: 'no-store' }); })
+                    .then(function (r) { return r.ok ? r.json() : null; })
+                    .then(parseReverse)
+                    .catch(function () { return null; });
+            });
+        }, Promise.resolve(null));
+    }
+
+    // ------------------------------------------------------------
+    // GPS
+    // ------------------------------------------------------------
+    function getPos() {
+        return new Promise(function (resolve, reject) {
+            if (!navigator.geolocation) { reject(new Error('Η συσκευή δεν υποστηρίζει εντοπισμό.')); return; }
+            navigator.geolocation.getCurrentPosition(resolve, reject,
+                { enableHighAccuracy: true, timeout: 12000, maximumAge: 15000 });
+        });
+    }
+
+    // ------------------------------------------------------------
+    // ΕΠΙΛΟΓΗ ΟΤΑ / ΔΙΕΥΘΥΝΣΗΣ
+    // ------------------------------------------------------------
+    function selectOta(o, silent) {
+        if (!o) return;
+        selectedOta = o;
+        try { localStorage.setItem(LS_OTA, JSON.stringify(o)); } catch (e) {}
+        setTxt($('#otaNameDisplay'), o.name);
+        setTxt($('#otaCodeDisplay'), o.code);
+        const card = $('.ota-card');
+        if (card) card.style.display = '';
+        if (!silent) toast('Δήμος: ' + o.name + ' (' + o.code + ')');
+        paintSuggestions('');
+    }
+
+    function saveAddress(text, silent) {
+        const t = String(text || '').trim();
+        try { localStorage.setItem(LS_ADDR, t); } catch (e) {}
+        const el = $('#addressText');
+        if (el) {
+            setTxt(el, t || 'Δεν έχει εντοπιστεί διεύθυνση');
+            el.className = t ? 'address-found' : 'address-placeholder';
+        }
+        if (!silent && t) toast('Σημείο: ' + t);
+    }
+
+    function loadSavedAddress() {
+        let t = '';
+        try { t = localStorage.getItem(LS_ADDR) || ''; } catch (e) {}
+        saveAddress(t, true);
+        return t;
+    }
+    function updateAddress(t) { saveAddress(t, true); }
+
+    function loadOtaSelection() {
+        let o = null;
+        try { o = JSON.parse(localStorage.getItem(LS_OTA) || 'null'); } catch (e) {}
+        if (o && o.code) selectOta(o, true);
+        return o;
+    }
+
+    // ------------------------------------------------------------
+    // ΚΥΡΙΕΣ ΡΟΕΣ
+    // ------------------------------------------------------------
+    function setBusy(btn, on) {
+        if (!btn) return;
+        btn.classList.toggle('loading', !!on);
+        btn.disabled = !!on;
+    }
+
+    function openSection() {
+        const sec = $('#otaSection') || $('.ota-section');
+        if (sec && !sec.classList.contains('open')) {
+            sec.classList.add('open');
+            const t = sec.querySelector('.ota-section-toggle');
+            if (t) t.setAttribute('aria-expanded', 'true');
+        }
+    }
+
+    function confirmBorder(res, accuracy) {
+        const names = res.candidates.map(function (m) { return m.n; }).join(' / ');
+        toast('Κοντά σε όριο: ' + names + '. Επιβεβαίωσε τον δήμο.', 4000);
+        openSection();
+        paintSuggestionList(res.candidates.map(function (m) {
+            return otaList.find(function (o) { return String(o.code) === m.c; }) || { name: m.n, code: m.c };
+        }));
+    }
+
+    function detectLocation() {
+        if (busyLoc) return;
+        busyLoc = true;
+        const btn = geoBtnFor('ota');
+        setBusy(btn, true);
+        loadOtaList().then(function () { return loadGeo(); })
+            .then(function () { return getPos(); })
+            .then(function (pos) {
+                const lon = pos.coords.longitude, lat = pos.coords.latitude, acc = pos.coords.accuracy || 0;
+                const res = locateLocal(lon, lat, acc);
+                if (res.found) {
+                    const o = otaList.find(function (x) { return String(x.code) === res.found.c; }) ||
+                              { name: res.found.n, code: res.found.c };
+                    selectOta(o, true);
+                    if (res.ambiguous) confirmBorder(res, acc);
+                    else toast('Δήμος: ' + o.name + ' (' + o.code + ') · τοπικά, ±' + Math.round(acc) + 'm');
+                    return;
+                }
+                // Εκτός πολυγώνων: fallback reverse geocoding
+                return reverseGeocode(lat, lon).then(function (rv) {
+                    if (rv && rv.muniName) {
+                        const o = matchOtaByName(rv.muniName);
+                        if (o) { selectOta(o); return; }
+                    }
+                    if (res.nearest && res.nearest.length) {
+                        toast('Ο εντοπισμός δεν είναι σίγουρος. Επίλεξε δήμο:', 4000);
+                        openSection();
+                        paintSuggestionList(res.nearest.map(function (n) {
+                            return otaList.find(function (o) { return String(o.code) === n.m.c; }) || { name: n.m.n, code: n.m.c };
+                        }));
+                        return;
+                    }
+                    toast('Δεν βρέθηκε δήμος. Επίλεξε χειροκίνητα.', 4000);
+                    openSection();
+                });
+            })
+            .catch(function (e) {
+                if (e && e.code === 1) toast('Δεν δόθηκε άδεια τοποθεσίας.');
+                else toast('Αποτυχία εντοπισμού δήμου. Δοκίμασε ξανά ή επίλεξε χειροκίνητα.');
+                openSection();
+            })
+            .then(function () { setBusy(btn, false); busyLoc = false; });
+    }
+
+    function detectAddress() {
+        if (busyAddr) return;
+        busyAddr = true;
+        const btn = geoBtnFor('addr');
+        setBusy(btn, true);
+        getPos()
+            .then(function (pos) {
+                return reverseGeocode(pos.coords.latitude, pos.coords.longitude).then(function (rv) {
+                    if (!rv) throw new Error('no reverse');
+                    const line = [rv.road + (rv.num ? ' ' + rv.num : ''), rv.city].filter(Boolean).join(', ');
+                    if (!line) throw new Error('empty');
+                    saveAddress(line);
+                    // Αν δεν έχουμε δήμο, προσπαθούμε και από το reverse
+                    if (!selectedOta && rv.muniName) {
+                        const o = matchOtaByName(rv.muniName);
+                        if (o) selectOta(o, true);
+                    }
+                });
+            })
+            .catch(function (e) {
+                if (e && e.code === 1) toast('Δεν δόθηκε άδεια τοποθεσίας.');
+                else toast('Δεν βρέθηκε διεύθυνση. Γράψέ τη χειροκίνητα.');
+                openSection();
+                const inp = $('#otaSearchInput');
+                if (inp) inp.focus();
+            })
+            .then(function () { setBusy(btn, false); busyAddr = false; });
+    }
+
+    // ------------------------------------------------------------
+    // UI: SUGGESTIONS & PICKER
+    // ------------------------------------------------------------
+    function suggestionsBox() {
+        let box = $('.ota-suggestions');
+        if (!box) {
+            const wrap = $('.ota-input-wrap');
+            if (!wrap) return null;
+            box = document.createElement('div');
+            box.className = 'ota-suggestions';
+            wrap.appendChild(box);
+        }
+        return box;
+    }
+
+    function paintSuggestionList(rows) {
+        const box = suggestionsBox();
+        if (!box) return;
+        if (!rows.length) { box.classList.remove('show'); box.innerHTML = ''; return; }
+        box.innerHTML = rows.map(function (o) {
+            return '<div class="suggestion-item" data-ota-code="' + esc(o.code) + '">' +
+                esc(o.name) + ' <span style="color:var(--muted);font-size:12px">' + esc(o.code) + '</span></div>';
+        }).join('');
+        box.classList.add('show');
+    }
+
+    function paintSuggestions(q) {
+        const nq = nz(q);
+        if (!nq) { paintSuggestionList([]); return; }
+        const rows = otaList.filter(function (o) {
+            return nz(o.name).indexOf(nq) >= 0 || String(o.code).indexOf(nq) >= 0;
+        }).slice(0, 8);
+        paintSuggestionList(rows);
+    }
+
+    function onOtaSearch(e) {
+        const v = e && e.target ? e.target.value : '';
+        loadOtaList().then(function () { paintSuggestions(v); });
+    }
+
+    function findOtaMatches(q) {
+        const nq = nz(q);
+        return otaList.filter(function (o) { return nz(o.name).indexOf(nq) >= 0; });
+    }
+    function findOtaMatch(q) {
+        const m = findOtaMatches(q);
+        return m.length === 1 ? m[0] : null;
+    }
+    function getOtaSuggestions(q) { return findOtaMatches(q).slice(0, 8); }
+
+    function openOtaPicker() { openSection(); const i = $('#otaSearchInput'); if (i) i.focus(); }
+    function closeOtaPicker() { paintSuggestionList([]); }
+
+    function geoBtnFor(kind) {
+        const btns = $all('.geo-btn');
+        if (!btns.length) return null;
+        for (let i = 0; i < btns.length; i++) {
+            const t = nz(btns[i].textContent);
+            if (kind === 'ota' && (t.indexOf('ΔΗΜ') >= 0 || t.indexOf('ΟΤΑ') >= 0)) return btns[i];
+            if (kind === 'addr' && (t.indexOf('ΔΙΕΥΘ') >= 0 || t.indexOf('ΣΗΜΕΙ') >= 0 || t.indexOf('ΟΔΟ') >= 0)) return btns[i];
+        }
+        return kind === 'ota' ? btns[btns.length - 1] : btns[0];
+    }
+
+    // ------------------------------------------------------------
+    // BINDINGS
+    // ------------------------------------------------------------
+    function bind() {
+        const inp = $('#otaSearchInput');
+        if (inp && !inp.__otaBound) {
+            inp.__otaBound = true;
+            inp.addEventListener('input', onOtaSearch);
+            inp.addEventListener('focus', function () { loadOtaList().then(function () { paintSuggestions(inp.value); }); });
+        }
+        document.addEventListener('click', function (e) {
+            const t = e.target;
+            const item = t.closest ? t.closest('[data-ota-code]') : null;
+            if (item) {
+                const code = item.getAttribute('data-ota-code');
+                const o = otaList.find(function (x) { return String(x.code) === code; });
+                if (o) selectOta(o);
+                closeOtaPicker();
+                return;
+            }
+            const box = $('.ota-suggestions');
+            if (box && box.classList.contains('show') && !box.contains(t) && t !== inp) {
+                closeOtaPicker();
+            }
+        });
+        const gb = $all('.geo-btn');
+        gb.forEach(function (b) {
+            if (b.__otaGeo) return;
+            b.__otaGeo = true;
+            b.addEventListener('click', function () {
+                const t = nz(b.textContent);
+                if (t.indexOf('ΔΗΜ') >= 0 || t.indexOf('ΟΤΑ') >= 0) detectLocation();
+                else detectAddress();
+            });
+        });
+    }
+
+    // ------------------------------------------------------------
+    // INIT
+    // ------------------------------------------------------------
+    function init() {
+        loadOtaList().then(function () {
+            loadOtaSelection();
+            loadSavedAddress();
+            bind();
+        });
+    }
+
+    if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', function () { setTimeout(init, 250); });
+    else setTimeout(init, 250);
+
+    // Εξαγωγές (function declarations → globals για συμβατότητα)
+    window.otaListRef = function () { return otaList; };
+    window.selectOta = selectOta;
+    window.detectLocation = detectLocation;
+    window.detectAddress = detectAddress;
+    window.onOtaSearch = onOtaSearch;
+    window.findOtaMatches = findOtaMatches;
+    window.findOtaMatch = findOtaMatch;
+    window.getOtaSuggestions = getOtaSuggestions;
+    window.openOtaPicker = openOtaPicker;
+    window.closeOtaPicker = closeOtaPicker;
+    window.loadSavedAddress = loadSavedAddress;
+    window.updateAddress = updateAddress;
+    window.loadOtaSelection = loadOtaSelection;
+})();
