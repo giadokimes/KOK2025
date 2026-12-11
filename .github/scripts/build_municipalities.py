@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 # ============================================================
-# build_municipalities.py (v6) — Γεωχωρικό αρχείο ΟΤΑ για τοπικό
+# build_municipalities.py (v7) — Γεωχωρικό αρχείο ΟΤΑ για τοπικό
 # (offline) εντοπισμό δήμου από GPS.
 #
 # Συμβόλαιο ακρίβειας: απλοποίηση ΕΩΣ 100 m, ΠΟΤΕ πάνω.
@@ -10,9 +10,13 @@
 #   - ο μεγαλύτερος δακτύλιος κάθε δήμου διατηρείται πάντα
 # Αν το αρχείο ξεπερνά τον προϋπολογισμό: ΣΦΑΛΜΑ, όχι υποβάθμιση.
 #
-# Συμβατότητα: η παλιά παράμετρος --tolerance (μοίρες) γίνεται
-# δεκτή αλλά αγνοείται με ειδοποίηση· ισχύει το συμβόλαιο 100 m
-# ή ό,τι οριστεί μέσω --tolerance-m (με κλείδωμα στο [10, 100]).
+# Overrides: το municipalities-overrides.json δέχεται ΖΕΥΓΗ
+# ΚΩΔΙΚΩΝ ("9518": "4604") ή ονομάτων — τα κωδικά έχουν προτεραιότητα
+# και είναι αμετάβλητα σε ιδιομορφίες κωδικοποίησης ονομάτων.
+#
+# Συμβατότητα: η παλιά παράμετρος --tolerance (μοίρες) γίνεται δεκτή
+# αλλά αγνοείται με ειδοποίηση· ισχύει το συμβόλαιο 100 m ή ό,τι
+# οριστεί μέσω --tolerance-m (με κλείδωμα στο [10, 100]).
 #
 # Μόνο standard library.
 # ============================================================
@@ -337,7 +341,7 @@ def bbox_of_decoded(rings):
 # ΦΟΡΤΩΣΗ ΠΗΓΩΝ
 # ------------------------------------------------------------
 def fetch(url):
-    req = urllib.request.Request(url, headers={"User-Agent": "kok-municipalities-build/6.0"})
+    req = urllib.request.Request(url, headers={"User-Agent": "kok-municipalities-build/7.0"})
     with urllib.request.urlopen(req, timeout=180) as r:
         return r.read().decode("utf-8")
 
@@ -422,50 +426,76 @@ def load_ota_list(path):
 
 
 def load_overrides(path):
+    """Επιστρέφει το ωμό λεξικό. Δέχεται ζεύγη κωδικών ή ονομάτων."""
     if not path or not os.path.exists(path):
         return {}
     doc = json.load(open(path, encoding="utf-8"))
-    return {norm_name(k): norm_name(v) for k, v in doc.items()}
+    return {str(k): str(v) for k, v in doc.items()}
 
 
 # ------------------------------------------------------------
 # ΑΝΤΙΣΤΟΙΧΙΣΗ
 # ------------------------------------------------------------
 def match_lists(ota_rows, poly_items, overrides):
-    by_exact, by_stem = {}, {}
+    by_code, by_exact, by_stem = {}, {}, {}
     for i, p in enumerate(poly_items):
+        if p["code"]:
+            by_code.setdefault(p["code"].strip(), i)
         by_exact.setdefault(norm_name(p["name"]), i)
         by_stem.setdefault(stem_name(p["name"]), i)
 
     stems = list(by_stem.keys())
     result, unmatched, used = [], [], set()
+    ov_applied = 0
+
+    def override_index(row):
+        v = overrides.get(row["code"].strip())
+        src = "κωδικός λίστας"
+        if v is None:
+            v = overrides.get(norm_name(row["name"]))
+            src = "όνομα λίστας"
+        if v is None:
+            return None, None
+        vs = v.strip()
+        if vs in by_code:
+            return by_code[vs], f"override ({src} -> κωδικός πηγής {vs})"
+        if norm_name(vs) in by_exact:
+            return by_exact[norm_name(vs)], f"override ({src} -> όνομα πηγής)"
+        st = stem_name(vs)
+        if st in by_stem:
+            return by_stem[st], f"override ({src} -> κορμός πηγής)"
+        return None, None
 
     for row in ota_rows:
-        want_norm = overrides.get(norm_name(row["name"]), norm_name(row["name"]))
-        want_stem = stem_name(want_norm)
-        idx = by_exact.get(want_norm)
-        how = "ακριβές"
+        idx, how = override_index(row)
+        if idx is not None:
+            ov_applied += 1
         if idx is None:
-            idx = by_stem.get(want_stem)
-            how = "κορμός"
-        if idx is None:
-            best, best_r = None, 0.0
-            for s in stems:
-                if abs(len(s) - len(want_stem)) > 3:
-                    continue
-                r = difflib.SequenceMatcher(None, want_stem, s).ratio()
-                if r > best_r:
-                    best_r, best = r, s
-            if best is not None and best_r >= 0.82:
-                idx = by_stem[best]
-                how = f"προσεγγιστικό ({best_r:.2f})"
+            want_norm = norm_name(row["name"])
+            want_stem = stem_name(want_norm)
+            idx = by_exact.get(want_norm)
+            how = "ακριβές"
+            if idx is None:
+                idx = by_stem.get(want_stem)
+                how = "κορμός"
+            if idx is None:
+                best, best_r = None, 0.0
+                for s in stems:
+                    if abs(len(s) - len(want_stem)) > 3:
+                        continue
+                    r = difflib.SequenceMatcher(None, want_stem, s).ratio()
+                    if r > best_r:
+                        best_r, best = r, s
+                if best is not None and best_r >= 0.82:
+                    idx = by_stem[best]
+                    how = f"προσεγγιστικό ({best_r:.2f})"
         if idx is None or idx in used:
             unmatched.append(row)
             continue
         used.add(idx)
         result.append({"row": row, "poly": poly_items[idx], "how": how})
     leftovers = [p for i, p in enumerate(poly_items) if i not in used]
-    return result, unmatched, leftovers
+    return result, unmatched, leftovers, ov_applied
 
 
 # ------------------------------------------------------------
@@ -501,8 +531,12 @@ def main():
     crs = "ΕΓΣΑ'87 (EPSG:2100) -> WGS84" if projected_count else "WGS84"
     print(f"Πολύγωνα: {len(polys)} · Δήμοι λίστας: {len(ota)} · Προβολή: {crs} · "
           f"Ανοχή: {tol_m:.0f} m (σταθερή, όριο {TOL_CAP_M:.0f} m)")
+    if overrides:
+        print(f"Overrides: {len(overrides)} καταχωρίσεις")
 
-    matched, unmatched, leftovers = match_lists(ota, polys, overrides)
+    matched, unmatched, leftovers, ov_applied = match_lists(ota, polys, overrides)
+    if ov_applied:
+        print(f"Overrides που εφαρμόστηκαν: {ov_applied}")
 
     prepared = []
     pts_before = 0
@@ -600,6 +634,7 @@ def main():
     lines.append(f"- Κατώφλι νησίδων που εφαρμόστηκε: **{used_islet} km²** (ο μεγαλύτερος δακτύλιος κάθε δήμου διατηρείται πάντα)")
     lines.append(f"- Κωδικοποίηση: delta ακεραίων, βήμα 1e-4 μοιρών (~11 m)")
     lines.append(f"- Δήμοι λίστας: **{len(ota)}** · Πολύγωνα πηγής: **{len(polys)}** · Αντιστοιχίστηκαν: **{len(matched)}**")
+    lines.append(f"- Overrides που εφαρμόστηκαν: **{ov_applied}**")
     lines.append(f"- Χωρίς πολύγωνο: **{len(unmatched)}** · Πολύγωνα χωρίς χρήση: **{len(leftovers)}**")
     lines.append(f"- Σημεία πηγής: {pts_before:,} · σημεία εξόδου: {enc_points:,}")
     lines.append(f"- Μέγεθος εξόδου: **{size:,} bytes** (όριο {args.max_bytes:,})")
@@ -614,13 +649,13 @@ def main():
     if unmatched:
         lines.append("## Δήμοι χωρίς πολύγωνο — προσθήκη στο municipalities-overrides.json")
         lines.append("")
-        lines.append('Μορφή: `"ΟΝΟΜΑ_ΛΙΣΤΑΣ": "ΟΝΟΜΑ_ΠΗΓΗΣ"`.')
+        lines.append('Μορφή: `"ΚΩΔΙΚΟΣ_ΛΙΣΤΑΣ": "ΚΩΔΙΚΟΣ_ΠΗΓΗΣ"` (προτιμάται) ή `"ΟΝΟΜΑ_ΛΙΣΤΑΣ": "ΟΝΟΜΑ_ΠΗΓΗΣ"`.')
         lines.append("")
         for r in unmatched:
             lines.append(f"- {r['code']} · {r['name']}")
         lines.append("")
     if leftovers:
-        lines.append("## Πολύγωνα χωρίς χρήση (ονόματα πηγής για τα overrides)")
+        lines.append("## Πολύγωνα χωρίς χρήση (αναμενόμενο: Άγιον Όρος)")
         lines.append("")
         for p in leftovers[:60]:
             lines.append(f"- {p['name']}" + (f" ({p['code']})" if p.get("code") else ""))
