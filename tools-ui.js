@@ -1,10 +1,11 @@
 // ============================================================
-// tools-ui.js — Συμμάζεμα μενού (v3, FINAL)
+// tools-ui.js — Μενού πεδίου & Ρυθμίσεις (v4, FINAL)
 //
-// Αρχική οθόνη: ΜΟΝΟ κατάσταση (όχημα, ΟΤΑ, SOS, σημείο) + κάρτες.
-// Εργαλεία: ΟΛΑ τα εργαλεία σε πλέγμα 2×3 με μεγάλους στόχους.
-// Κάτω μενού: Αρχική / Σύνοψη / Εργαλεία (η αναζήτηση είναι στην κορυφή).
-// Πληροφορίες & Ρυθμίσεις: τα δευτερεύοντα σε καρτέλες.
+// Αρχική: μόνο κατάσταση + φίλτρα + ταξινόμηση + κάρτες.
+// Εργαλεία: όλα τα εργαλεία σε πλέγμα 2×3.
+// Πληροφορίες & Ρυθμίσεις → καρτέλα «Ρυθμίσεις»:
+//   θέμα, μέγεθος γραμμάτων, απόδοση, επαναφορά — με ζωντανή προεπισκόπηση.
+// Κάτω μενού: Αρχική / Σύνοψη / Εργαλεία.
 // ============================================================
 
 (function () {
@@ -15,6 +16,7 @@
     let els = null;
     let legal = null;
     let openSheet = null;
+    let infoTab = 'law';
 
     function esc(s) {
         if (typeof window.escapeHtml === 'function') return window.escapeHtml(s);
@@ -70,6 +72,22 @@
         return Math.round(t * 100) / 100;
     }
 
+    // Ασφαλής πρόσβαση στο API εμφάνισης του layout.js
+    const VIEW_FALLBACK = {
+        theme: 'auto', scale: 1, fast: false, sort: 'frequent', scaleMin: 0.85, scaleMax: 1.6,
+        themes: [
+            { id: 'auto',  label: 'Αυτόματο', hint: 'Ακολουθεί το σύστημα' },
+            { id: 'light', label: 'Φωτεινό',  hint: 'Εσωτερικό, συννεφιά' },
+            { id: 'sun',   label: 'Ήλιος',    hint: 'Μέγιστη αντίθεση στον ήλιο' },
+            { id: 'dark',  label: 'Σκούρο',   hint: 'Βράδυ, χαμηλός φωτισμός' },
+            { id: 'night', label: 'Νύχτα',    hint: 'Χωρίς λευκές αναλαμπές' }
+        ]
+    };
+    function view() {
+        try { if (typeof window.klGetView === 'function') return window.klGetView(); } catch (e) {}
+        return VIEW_FALLBACK;
+    }
+
     const S = {
         home: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 10.5L12 3l9 7.5"/><path d="M5.5 9.5V21h13V9.5"/><path d="M10 21v-6h4v6"/></svg>',
         list: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M8 6h13M8 12h13M8 18h13"/><path d="M3.5 6h.01M3.5 12h.01M3.5 18h.01"/></svg>',
@@ -84,11 +102,15 @@
         close: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"/></svg>',
         phone: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><path d="M5 3.5h3l1.6 4-2 1.4a12 12 0 0 0 5.5 5.5l1.4-2 4 1.6v3a2 2 0 0 1-2.2 2A16.5 16.5 0 0 1 3 5.7 2 2 0 0 1 5 3.5z"/></svg>',
         bell: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><path d="M18 8.5a6 6 0 1 0-12 0c0 6-2.5 7.5-2.5 7.5h17S18 14.5 18 8.5"/><path d="M10.3 20a2 2 0 0 0 3.4 0"/></svg>',
-        sun: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round"><circle cx="12" cy="12" r="4.2"/><path d="M12 2v2.5M12 19.5V22M2 12h2.5M19.5 12H22M4.9 4.9l1.8 1.8M17.3 17.3l1.8 1.8M19.1 4.9l-1.8 1.8M6.7 17.3l-1.8 1.8"/></svg>',
+        sliders: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><path d="M4 7h9M17 7h3M4 17h3M11 17h9"/><circle cx="15" cy="7" r="2.2"/><circle cx="9" cy="17" r="2.2"/></svg>',
         printer: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><path d="M6.5 9V3h11v6"/><rect x="3" y="9" width="18" height="8" rx="2"/><path d="M6.5 14h11v7h-11z"/></svg>',
         doc: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><path d="M14 2v6h6"/><path d="M8 13h8M8 17h5"/></svg>',
         trash: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><path d="M4 7h16"/><path d="M9 7V4.5h6V7"/><path d="M6.5 7l1 13h9l1-13"/></svg>',
-        chev: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M9 6l6 6-6 6"/></svg>'
+        chev: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M9 6l6 6-6 6"/></svg>',
+        undo: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><path d="M3 5v6h6"/><path d="M5.2 15a8 8 0 1 0 1.9-8.4L3 11"/></svg>',
+        plate: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><rect x="2.5" y="7" width="19" height="10" rx="2"/><path d="M7 11v2M11 11v2M15 11v2M19 11v2"/></svg>',
+        star: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3.5l2.7 5.6 6.1.9-4.4 4.3 1 6.1-5.4-2.9-5.4 2.9 1-6.1L3.2 10l6.1-.9z"/></svg>',
+        bolt: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><path d="M13 2L4 14h7l-1 8 9-12h-7z"/></svg>'
     };
 
     function styles() {
@@ -157,8 +179,59 @@
             '.tu-row svg{width:21px;height:21px;flex:0 0 auto;color:#1E5AA8}',
             '.tu-row .tx{flex:1;min-width:0}',
             '.tu-row .tx small{display:block;font-size:11px;font-weight:600;color:var(--text2,#64748B);margin-top:2px;line-height:1.4}',
-            '.tu-sect{margin:14px 0 9px;font-size:10px;font-weight:800;letter-spacing:1.1px;color:var(--text2,#5B6B80);text-transform:uppercase;border-bottom:2px solid #D9B36C;padding-bottom:5px}',
+            '.tu-sect{margin:16px 0 9px;font-size:10px;font-weight:800;letter-spacing:1.1px;color:var(--text2,#5B6B80);text-transform:uppercase;border-bottom:2px solid #D9B36C;padding-bottom:5px}',
+            '.tu-sect:first-child{margin-top:0}',
             '.tu-note{font-size:11.5px;color:var(--text2,#5B6B80);line-height:1.55;margin:10px 2px 0}',
+
+            /* Ρυθμίσεις */
+            '.tu-themes{display:grid;grid-template-columns:1fr 1fr;gap:8px}',
+            '.tu-th{display:flex;flex-direction:column;gap:3px;min-height:66px;padding:10px 12px;border-radius:13px;border:1.5px solid var(--border,rgba(0,0,0,.12));background:var(--bg2,#fff);color:var(--text,#0B1F3A);font:inherit;font-size:13px;font-weight:800;cursor:pointer;text-align:left;touch-action:manipulation;transition:transform .12s}',
+            '.tu-th:active{transform:scale(.97)}',
+            '.tu-th small{font-size:10.5px;font-weight:600;color:var(--text2,#64748B);line-height:1.35}',
+            '.tu-th.on{background:linear-gradient(140deg,#0B1F3A,#1B3A63);border-color:#D9B36C;color:#F0D9A8}',
+            '.tu-th.on small{color:#B9CBE2}',
+            '.tu-th.wide{grid-column:1 / -1}',
+            '.tu-size{display:flex;align-items:center;gap:9px}',
+            '.tu-sq{flex:0 0 auto;width:54px;height:54px;border-radius:14px;border:1.5px solid var(--border,rgba(0,0,0,.12));background:var(--bg2,#fff);color:var(--text,#0B1F3A);font:inherit;font-size:17px;font-weight:900;cursor:pointer;display:grid;place-items:center;touch-action:manipulation}',
+            '.tu-sq:active{transform:scale(.94)}',
+            '.tu-sq:disabled{opacity:.35;cursor:not-allowed}',
+            '.tu-sizeval{flex:1;min-width:0;text-align:center}',
+            '.tu-sizeval b{display:block;font-size:26px;font-weight:900;color:#0B1F3A;line-height:1;font-variant-numeric:tabular-nums}',
+            '.tu-sizeval span{display:block;font-size:10px;font-weight:800;letter-spacing:.7px;color:var(--text2,#5B6B80);text-transform:uppercase;margin-top:4px}',
+            'body.dark .tu-sizeval b,body.kl-night .tu-sizeval b{color:#F0D9A8}',
+            '.tu-range{-webkit-appearance:none;appearance:none;width:100%;height:34px;background:transparent;margin-top:8px;cursor:pointer}',
+            '.tu-range::-webkit-slider-runnable-track{height:10px;border-radius:6px;background:linear-gradient(90deg,#1E5AA8,#D9B36C,#DC2626)}',
+            '.tu-range::-webkit-slider-thumb{-webkit-appearance:none;appearance:none;width:28px;height:28px;border-radius:50%;background:#fff;border:3px solid #0B1F3A;margin-top:-9px;box-shadow:0 2px 8px rgba(11,31,58,.35)}',
+            '.tu-range::-moz-range-track{height:10px;border-radius:6px;background:linear-gradient(90deg,#1E5AA8,#D9B36C,#DC2626)}',
+            '.tu-range::-moz-range-thumb{width:24px;height:24px;border-radius:50%;background:#fff;border:3px solid #0B1F3A;box-shadow:0 2px 8px rgba(11,31,58,.35)}',
+            '.tu-scale-ticks{display:flex;justify-content:space-between;font-size:10px;font-weight:700;color:var(--muted,#94A3B8);margin-top:-2px}',
+            '.tu-toggle{display:flex;align-items:center;gap:12px;width:100%;min-height:64px;padding:11px 13px;border-radius:13px;border:1.5px solid var(--border,rgba(0,0,0,.1));background:var(--bg2,#fff);color:var(--text,#0B1F3A);font:inherit;cursor:pointer;text-align:left;touch-action:manipulation}',
+            '.tu-toggle svg.ic{width:22px;height:22px;flex:0 0 auto;color:#D97706}',
+            '.tu-toggle .tx{flex:1;min-width:0;font-size:13.5px;font-weight:800}',
+            '.tu-toggle .tx small{display:block;font-size:11px;font-weight:600;color:var(--text2,#64748B);margin-top:3px;line-height:1.4}',
+            '.tu-sw{flex:0 0 auto;width:54px;height:32px;border-radius:999px;background:var(--surface2,rgba(0,0,0,.14));border:1.5px solid var(--border,rgba(0,0,0,.14));position:relative;transition:background .18s}',
+            '.tu-sw i{position:absolute;top:3px;left:3px;width:22px;height:22px;border-radius:50%;background:#fff;box-shadow:0 1px 4px rgba(0,0,0,.3);transition:transform .18s}',
+            '.tu-toggle.on .tu-sw{background:linear-gradient(135deg,#16A34A,#15803D);border-color:#15803D}',
+            '.tu-toggle.on .tu-sw i{transform:translateX(22px)}',
+            '.tu-preview{border:1.5px solid var(--border,rgba(0,0,0,.1));border-radius:14px;background:var(--card-bg,var(--bg2,#fff));padding:11px 13px;margin-top:9px}',
+            '.tu-preview .p1{display:flex;align-items:flex-start;gap:10px}',
+            '.tu-preview .p1 .l{flex:1;min-width:0}',
+            '.tu-preview .art{display:inline-block;font-family:ui-monospace,Menlo,Consolas,monospace;font-size:calc(13.5px * var(--kl-scale,1));font-weight:800;color:#0B1F3A;background:linear-gradient(135deg,#F0D9A8,#D9B36C);border-radius:7px;padding:2px 8px;margin-bottom:4px}',
+            '.tu-preview .ttl{font-size:calc(14.5px * var(--kl-scale,1));font-weight:700;line-height:1.3;color:var(--text,#0F172A)}',
+            '.tu-preview .fine{flex:0 0 auto;font-size:calc(27px * var(--kl-scale,1));font-weight:900;color:#DC2626;line-height:1;white-space:nowrap}',
+            '.tu-preview .chips{display:flex;flex-wrap:wrap;gap:5px;margin-top:7px}',
+            '.tu-preview .pc{display:inline-flex;align-items:center;gap:5px;font-size:calc(11.5px * var(--kl-scale,1));font-weight:800;padding:4px 9px;border-radius:8px;border:1px solid transparent;white-space:nowrap;line-height:1.2}',
+            '.tu-preview .pc svg{width:13px;height:13px}',
+            '.tu-preview .pc.a{background:rgba(220,38,38,.13);color:#9F1239;border-color:rgba(220,38,38,.34)}',
+            '.tu-preview .pc.b{background:rgba(30,90,168,.13);color:#1E3A8A;border-color:rgba(30,90,168,.32)}',
+            'body.dark .tu-preview .pc.a,body.kl-night .tu-preview .pc.a{color:#FCA5A5}',
+            'body.dark .tu-preview .pc.b,body.kl-night .tu-preview .pc.b{color:#93C5FD}',
+            '.tu-preview .att{display:flex;align-items:center;gap:7px;margin-top:8px;min-height:34px;padding:0 11px;border-radius:10px;border:1.5px solid rgba(220,38,38,.55);background:linear-gradient(120deg,rgba(220,38,38,.12),rgba(217,119,6,.1));color:#7F1D1D;font-size:calc(11px * var(--kl-scale,1));font-weight:900;letter-spacing:.9px}',
+            '.tu-preview .att svg{width:15px;height:15px;color:#DC2626}',
+            'body.dark .tu-preview .att,body.kl-night .tu-preview .att{color:#FCA5A5}',
+            '.tu-reset{display:flex;align-items:center;justify-content:center;gap:8px;width:100%;min-height:50px;margin-top:14px;border-radius:13px;border:1.5px solid rgba(220,38,38,.4);background:rgba(220,38,38,.08);color:#991B1B;font:inherit;font-size:13px;font-weight:800;cursor:pointer}',
+            '.tu-reset svg{width:17px;height:17px}',
+            'body.dark .tu-reset,body.kl-night .tu-reset{color:#FCA5A5}',
 
             '.tu-sum{background:var(--bg2,#fff);border:1px solid var(--border,rgba(0,0,0,.08));border-radius:14px;padding:12px;margin-bottom:11px}',
             '.tu-sum .tot{display:flex;align-items:baseline;justify-content:space-between;gap:10px;padding:7px 0;border-top:1px solid var(--border,rgba(0,0,0,.07))}',
@@ -187,7 +260,7 @@
             '.tu-pay summary{cursor:pointer;font-size:11.5px;font-weight:700;color:#1E5AA8}',
             '.tu-pay details p{margin:6px 0 0;font-size:11.5px;color:var(--text2,#42536B)}',
 
-            '@media(max-width:380px){.tu-tile{min-height:100px;font-size:12px}.tu-tile svg{width:28px;height:28px}#tuNav button{font-size:10.5px;min-height:50px}}'
+            '@media(max-width:380px){.tu-tile{min-height:100px;font-size:12px}.tu-tile svg{width:28px;height:28px}#tuNav button{font-size:10.5px;min-height:50px}.tu-sq{width:48px;height:48px;font-size:15px}}'
         ].join('\n');
         document.head.appendChild(s);
     }
@@ -229,15 +302,20 @@
             nav: nav,
             badge: nav.querySelector('[data-tu-badge]'),
             tools: sheet('tuTools', 'Εργαλεία', 'ΟΛΑ ΣΕ ΕΝΑ ΣΗΜΕΙΟ'),
-            info: sheet('tuInfo', 'Πληροφορίες & Ρυθμίσεις', 'ΔΕΥΤΕΡΕΥΟΝΤΑ'),
+            info: sheet('tuInfo', 'Πληροφορίες & Ρυθμίσεις', 'ΕΜΦΑΝΙΣΗ · ΝΟΜΟΙ · ΥΠΗΡΕΣΙΕΣ'),
             sum: sheet('tuSum', 'Σύνοψη βεβαίωσης', 'ΠΡΟΣ ΕΝΤΥΠΟ')
         };
 
         nav.addEventListener('click', onNav);
         els.tools.addEventListener('click', onTools);
         els.info.addEventListener('click', onInfo);
+        els.info.addEventListener('input', onInfoInput);
         els.sum.addEventListener('click', onSum);
         document.addEventListener('keydown', function (e) { if (e.key === 'Escape' && openSheet) close(); });
+
+        window.addEventListener('klviewchange', function () {
+            if (openSheet === 'info' && infoTab === 'set') syncSettings();
+        });
 
         paintTools();
         paintInfo();
@@ -293,7 +371,7 @@
     }
 
     // ------------------------------------------------------------
-    // ΕΡΓΑΛΕΙΑ — όλα εδώ, τίποτα στην αρχική
+    // ΕΡΓΑΛΕΙΑ
     // ------------------------------------------------------------
     function paintTools() {
         const body = els.tools.querySelector('[data-tu-body]');
@@ -306,17 +384,21 @@
             '<button type="button" class="tu-tile" data-tu-tool="ledger">' + S.book + '<span>Ημερολόγιο</span><span class="sub">Καταγραφές βάρδιας</span></button>' +
             '<button type="button" class="tu-tile" data-tu-tool="docket">' + S.folder + '<span>Εκκρεμότητες</span><span class="sub">Αναμένουν ενέργεια</span></button>' +
             '</div>' +
-            '<button type="button" class="tu-wide" data-tu-tool="info">' + S.info +
-            '<span class="tx">Πληροφορίες & Ρυθμίσεις<small>Νόμοι · Υπηρεσίες · Ειδοποιήσεις · Οδηγός · Εμφάνιση</small></span>' +
+            '<button type="button" class="tu-wide" data-tu-tool="settings">' + S.sliders +
+            '<span class="tx">Ρυθμίσεις<small>Θέμα · Μέγεθος γραμμάτων · Απόδοση</small></span>' +
             '<span class="cv">' + S.chev + '</span></button>' +
-            '<div class="tu-hint"><b>Η αρχική οθόνη μένει καθαρή</b>Εκεί βλέπεις μόνο όχημα, δήμο, σημείο ελέγχου και τις παραβάσεις. Όλοι οι υπολογισμοί και οι έλεγχοι ανοίγουν από εδώ, με μεγάλους στόχους για χρήση με γάντια.</div>');
+            '<button type="button" class="tu-wide" data-tu-tool="info">' + S.info +
+            '<span class="tx">Πληροφορίες<small>Νόμοι · Υπηρεσίες · Ειδοποιήσεις · Οδηγός</small></span>' +
+            '<span class="cv">' + S.chev + '</span></button>' +
+            '<div class="tu-hint"><b>Η αρχική οθόνη μένει καθαρή</b>Εκεί βλέπεις μόνο όχημα, δήμο, σημείο ελέγχου και τις παραβάσεις. Όλοι οι υπολογισμοί, οι έλεγχοι και οι ρυθμίσεις εμφάνισης ανοίγουν από εδώ.</div>');
     }
 
     function onTools(e) {
         const b = e.target.closest ? e.target.closest('[data-tu-tool]') : null;
         if (!b) return;
         const k = b.getAttribute('data-tu-tool');
-        if (k === 'info') { paintInfo(); show('info'); return; }
+        if (k === 'info') { infoTab = 'law'; paintInfo(); show('info'); return; }
+        if (k === 'settings') { infoTab = 'set'; paintInfo(); show('info'); return; }
         close();
         if (k === 'calc') call(['openSanctionCalc', 'openCalculator']);
         else if (k === 'recid') call(['openRecidivism']);
@@ -329,18 +411,72 @@
     // ------------------------------------------------------------
     // ΠΛΗΡΟΦΟΡΙΕΣ & ΡΥΘΜΙΣΕΙΣ
     // ------------------------------------------------------------
-    function paintInfo() {
-        const body = els.info.querySelector('[data-tu-body]');
-        setHtml(body,
-            '<div class="tu-tabs">' +
-            '<button type="button" class="tu-tab on" data-tu-itab="law">Νόμοι</button>' +
-            '<button type="button" class="tu-tab" data-tu-itab="svc">Υπηρεσίες</button>' +
-            '<button type="button" class="tu-tab" data-tu-itab="push">Ειδοποιήσεις</button>' +
-            '<button type="button" class="tu-tab" data-tu-itab="guide">Οδηγός</button>' +
-            '<button type="button" class="tu-tab" data-tu-itab="view">Εμφάνιση</button>' +
+    function settingsHtml() {
+        const v = view();
+        const pct = Math.round(v.scale * 100);
+        const min = Math.round((v.scaleMin || 0.85) * 100);
+        const max = Math.round((v.scaleMax || 1.6) * 100);
+        const themes = v.themes || VIEW_FALLBACK.themes;
+
+        return '<div class="tu-sect">Θέμα οθόνης</div>' +
+            '<div class="tu-themes">' +
+            themes.map(function (t, i) {
+                return '<button type="button" class="tu-th' + (v.theme === t.id ? ' on' : '') + (i === 0 ? ' wide' : '') +
+                    '" data-tu-theme="' + esc(t.id) + '" aria-pressed="' + (v.theme === t.id ? 'true' : 'false') + '">' +
+                    esc(t.label) + '<small>' + esc(t.hint) + '</small></button>';
+            }).join('') +
             '</div>' +
 
-            '<div class="tu-pane on" data-tu-ipane="law">' +
+            '<div class="tu-sect">Μέγεθος γραμμάτων</div>' +
+            '<div class="tu-size">' +
+            '<button type="button" class="tu-sq" data-tu-size="-" aria-label="Μικρότερα γράμments">A−</button>' +
+            '<div class="tu-sizeval"><b data-tu-pct>' + pct + '%</b><span>Κλιμάκωση</span></div>' +
+            '<button type="button" class="tu-sq" data-tu-size="+" aria-label="Μεγαλύτερα γράμματα">A+</button>' +
+            '</div>' +
+            '<input type="range" class="tu-range" data-tu-range min="' + min + '" max="' + max + '" step="5" value="' + pct + '" aria-label="Μέγεθος γραμμάτων">' +
+            '<div class="tu-scale-ticks"><span>' + min + '%</span><span>100%</span><span>' + max + '%</span></div>' +
+
+            '<div class="tu-sect">Ζωντανή προεπισκόπηση</div>' +
+            '<div class="tu-preview">' +
+            '<div class="p1"><div class="l"><span class="art">9§3</span>' +
+            '<div class="ttl">Παραβίαση ερυθρού σηματοδότη</div></div>' +
+            '<div class="fine">700€</div></div>' +
+            '<div class="chips">' +
+            '<span class="pc a">' + S.card + 'Δίπλ. 60 ημ.</span>' +
+            '<span class="pc b">' + S.star + 'ΣΕΣΟ 9</span>' +
+            '</div>' +
+            '<div class="att">' + S.bolt + '<span>ΠΡΟΣΟΧΗ</span></div>' +
+            '</div>' +
+
+            '<div class="tu-sect">Απόδοση</div>' +
+            '<button type="button" class="tu-toggle' + (v.fast ? ' on' : '') + '" data-tu-fast aria-pressed="' + (v.fast ? 'true' : 'false') + '">' +
+            '<span class="ic">' + S.bolt + '</span>' +
+            '<span class="tx">Γρήγορη λειτουργία<small>Χωρίς εφέ, θόλωμα και κινήσεις. Πιο άμεση απόκριση σε παλαιότερες συσκευές και σε δυνατό ήλιο.</small></span>' +
+            '<span class="tu-sw"><i></i></span></button>' +
+
+            '<button type="button" class="tu-reset" data-tu-reset>' + S.undo + 'Επαναφορά προεπιλογών εμφάνισης</button>' +
+            '<p class="tu-note">Οι ρυθμίσεις αποθηκεύονται μόνο σε αυτή τη συσκευή και ισχύουν αμέσως σε όλη την εφαρμογή. Η ταξινόμηση των παραβάσεων παραμένει στην αρχική οθόνη.</p>';
+    }
+
+    function paintInfo() {
+        const body = els.info.querySelector('[data-tu-body]');
+        const tabs = [
+            { id: 'set', label: 'Ρυθμίσεις' },
+            { id: 'law', label: 'Νόμοι' },
+            { id: 'svc', label: 'Υπηρεσίες' },
+            { id: 'push', label: 'Ειδοποιήσεις' },
+            { id: 'guide', label: 'Οδηγός' }
+        ];
+        setHtml(body,
+            '<div class="tu-tabs">' +
+            tabs.map(function (t) {
+                return '<button type="button" class="tu-tab' + (infoTab === t.id ? ' on' : '') + '" data-tu-itab="' + t.id + '">' + esc(t.label) + '</button>';
+            }).join('') +
+            '</div>' +
+
+            '<div class="tu-pane' + (infoTab === 'set' ? ' on' : '') + '" data-tu-ipane="set">' + settingsHtml() + '</div>' +
+
+            '<div class="tu-pane' + (infoTab === 'law' ? ' on' : '') + '" data-tu-ipane="law">' +
             '<button type="button" class="tu-row" data-tu-do="dashboard">' + S.info +
             '<span class="tx">Πίνακας ενημέρωσης<small>Τι ισχύει τώρα και τι εκκρεμεί</small></span></button>' +
             '<button type="button" class="tu-row" data-tu-do="laws">' + S.book +
@@ -349,31 +485,25 @@
             '<div class="tu-pay" data-tu-basis>Φόρτωση…</div>' +
             '</div>' +
 
-            '<div class="tu-pane" data-tu-ipane="svc">' +
+            '<div class="tu-pane' + (infoTab === 'svc' ? ' on' : '') + '" data-tu-ipane="svc">' +
             '<button type="button" class="tu-row" data-tu-do="services">' + S.phone +
             '<span class="tx">Υπηρεσίες & τηλέφωνα<small>Τροχαία, ΚΤΕΟ, τελωνεία, υπηρεσίες μεταφορών</small></span></button>' +
             '<p class="tu-note">Για έκτακτη ανάγκη χρησιμοποίησε το SOS στην αρχική οθόνη — καλεί αμέσως.</p>' +
             '</div>' +
 
-            '<div class="tu-pane" data-tu-ipane="push">' +
+            '<div class="tu-pane' + (infoTab === 'push' ? ' on' : '') + '" data-tu-ipane="push">' +
             '<button type="button" class="tu-row" data-tu-do="push">' + S.bell +
             '<span class="tx">Ειδοποιήσεις & διάγνωση<small>Ενεργοποίηση, έλεγχος συνδρομής, δοκιμαστική αποστολή</small></span></button>' +
             '<p class="tu-note">Λειτουργούν μόνο σε εγκατεστημένη εφαρμογή, όχι μέσα από Viber ή WhatsApp.</p>' +
             '</div>' +
 
-            '<div class="tu-pane" data-tu-ipane="guide">' +
+            '<div class="tu-pane' + (infoTab === 'guide' ? ' on' : '') + '" data-tu-ipane="guide">' +
             '<button type="button" class="tu-row" data-tu-do="guide">' + S.doc +
             '<span class="tx">Οδηγός χρήσης<small>Πώς δουλεύει η εφαρμογή στο πεδίο</small></span></button>' +
             '<button type="button" class="tu-row" data-tu-do="print">' + S.printer +
             '<span class="tx">Εκτύπωση σελίδας<small>Για αρχειοθέτηση ή αναφορά</small></span></button>' +
             '<button type="button" class="tu-row" data-tu-do="privacy">' + S.info +
             '<span class="tx">Απόρρητο<small>Τι μένει στη συσκευή και τι διαβιβάζεται</small></span></button>' +
-            '</div>' +
-
-            '<div class="tu-pane" data-tu-ipane="view">' +
-            '<button type="button" class="tu-row" data-tu-do="theme">' + S.sun +
-            '<span class="tx">Θέμα οθόνης<small>Αυτόματο · Φωτεινό · Ήλιος · Σκούρο · Νύχτα</small></span></button>' +
-            '<p class="tu-note">Το μέγεθος γραμμάτων (A− / A+) και το «Γρήγορο» βρίσκονται στη γραμμή ταξινόμησης της αρχικής οθόνης.</p>' +
             '</div>');
 
         const basis = els.info.querySelector('[data-tu-basis]');
@@ -383,30 +513,90 @@
         } else {
             setHtml(basis, '<b>Νομική βάση</b>Ν.5209/2025 (ΚΟΚ) όπως ισχύει. ΣΕΣΟ κατά ΚΥΑ 21504/2601/2007 (μεταβατικά, 114§3).');
         }
+        syncSettings();
+    }
+
+    // Ενημέρωση των controls χωρίς ολικό re-render (ο slider κρατά το focus)
+    function syncSettings() {
+        const pane = els.info.querySelector('[data-tu-ipane="set"]');
+        if (!pane) return;
+        const v = view();
+        const pct = Math.round(v.scale * 100);
+        const min = Math.round((v.scaleMin || 0.85) * 100);
+        const max = Math.round((v.scaleMax || 1.6) * 100);
+
+        pane.querySelectorAll('[data-tu-theme]').forEach(function (b) {
+            const on = b.getAttribute('data-tu-theme') === v.theme;
+            b.classList.toggle('on', on);
+            b.setAttribute('aria-pressed', on ? 'true' : 'false');
+        });
+        const pv = pane.querySelector('[data-tu-pct]');
+        if (pv) pv.textContent = pct + '%';
+        const rg = pane.querySelector('[data-tu-range]');
+        if (rg && document.activeElement !== rg) rg.value = String(pct);
+        const minus = pane.querySelector('[data-tu-size="-"]');
+        const plus = pane.querySelector('[data-tu-size="+"]');
+        if (minus) minus.disabled = pct <= min;
+        if (plus) plus.disabled = pct >= max;
+        const ft = pane.querySelector('[data-tu-fast]');
+        if (ft) { ft.classList.toggle('on', !!v.fast); ft.setAttribute('aria-pressed', v.fast ? 'true' : 'false'); }
+    }
+
+    function onInfoInput(e) {
+        const rg = e.target.closest ? e.target.closest('[data-tu-range]') : null;
+        if (!rg) return;
+        if (typeof window.klSetScale === 'function') window.klSetScale(parseInt(rg.value, 10));
+        syncSettings();
     }
 
     function onInfo(e) {
         const t = e.target;
+
         const tab = t.closest ? t.closest('[data-tu-itab]') : null;
         if (tab) {
-            const k = tab.getAttribute('data-tu-itab');
+            infoTab = tab.getAttribute('data-tu-itab');
             els.info.querySelectorAll('[data-tu-itab]').forEach(function (b) { b.classList.toggle('on', b === tab); });
-            els.info.querySelectorAll('[data-tu-ipane]').forEach(function (p) { p.classList.toggle('on', p.getAttribute('data-tu-ipane') === k); });
+            els.info.querySelectorAll('[data-tu-ipane]').forEach(function (p) { p.classList.toggle('on', p.getAttribute('data-tu-ipane') === infoTab); });
+            syncSettings();
             return;
         }
+
+        const th = t.closest ? t.closest('[data-tu-theme]') : null;
+        if (th) {
+            if (typeof window.klSetTheme === 'function') window.klSetTheme(th.getAttribute('data-tu-theme'));
+            syncSettings();
+            return;
+        }
+
+        const sz = t.closest ? t.closest('[data-tu-size]') : null;
+        if (sz) {
+            const v = view();
+            const step = sz.getAttribute('data-tu-size') === '+' ? 0.1 : -0.1;
+            if (typeof window.klSetScale === 'function') window.klSetScale(Math.round((v.scale + step) * 100));
+            syncSettings();
+            return;
+        }
+
+        if (t.closest && t.closest('[data-tu-fast]')) {
+            const v = view();
+            if (typeof window.klSetFast === 'function') window.klSetFast(!v.fast);
+            syncSettings();
+            toast(!v.fast ? 'Γρήγορη λειτουργία: χωρίς εφέ και θόλωμα.' : 'Γρήγορη λειτουργία: ανενεργή.');
+            return;
+        }
+
+        if (t.closest && t.closest('[data-tu-reset]')) {
+            if (typeof window.klResetView === 'function') window.klResetView();
+            syncSettings();
+            toast('Οι ρυθμίσεις εμφάνισης επανήλθαν στις προεπιλογές.');
+            return;
+        }
+
         const d = t.closest ? t.closest('[data-tu-do]') : null;
         if (!d) return;
         const k = d.getAttribute('data-tu-do');
         if (k === 'print') { close(); setTimeout(function () { window.print(); }, 200); return; }
         if (k === 'privacy') { close(); window.open('./privacy.html', '_blank', 'noopener'); return; }
-        if (k === 'theme') {
-            close();
-            setTimeout(function () {
-                const b = document.getElementById('klThemeBtn');
-                if (b) b.click(); else toast('Το κουμπί θέματος δεν βρέθηκε.');
-            }, 220);
-            return;
-        }
         close();
         if (k === 'dashboard') call(['openDashboard', 'openDash']);
         else if (k === 'laws') call(['openLawPanel', 'openLawAndPush', 'openLaws', 'openLawPush']);
@@ -593,7 +783,8 @@
     if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', function () { setTimeout(init, 520); });
     else setTimeout(init, 520);
 
-    window.klTools = function () { build(); paintTools(); show('tools'); };
-    window.klSummary = function () { build(); paintSum(); show('sum'); };
-    window.klInfo = function () { build(); paintInfo(); show('info'); };
+    window.klTools = function () { build(); paintTools(); show('tools'); setActiveTab('tools'); };
+    window.klSummary = function () { build(); paintSum(); show('sum'); setActiveTab('sum'); };
+    window.klInfo = function () { build(); infoTab = 'law'; paintInfo(); show('info'); };
+    window.klSettings = function () { build(); infoTab = 'set'; paintInfo(); show('info'); };
 })();

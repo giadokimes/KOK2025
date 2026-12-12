@@ -1,8 +1,9 @@
 // ============================================================
-// layout.js — Διάταξη πεδίου (v12, FINAL)
-// Μπάρα: Όχημα · ΟΤΑ · SOS + διεύθυνση ΟΛΟΚΛΗΡΗ.
-// Τα εργαλεία (Ταχύτητα/Αλκοόλ, Υποτροπή, Άδεια Κυκλοφορίας)
-// βρίσκονται πλέον ΜΟΝΟ στο sheet «Εργαλεία».
+// layout.js — Διάταξη πεδίου (v13, FINAL)
+// Αρχική: ΜΟΝΟ κατάσταση (όχημα, ΟΤΑ, SOS, σημείο) + φίλτρα
+// + ταξινόμηση + κάρτες. Καμία ρύθμιση εμφάνισης στην αρχική.
+// Θέμα / μέγεθος γραμμάτων / απόδοση → «Ρυθμίσεις» (tools-ui.js)
+// μέσω των klGetView / klSetTheme / klSetScale / klSetFast.
 // ΠΡΟΣΟΧΗ collapsible: μόνο όσα δεν φαίνονται αλλού στην κάρτα.
 // ΣΕΣΟ κατά ΚΥΑ 21504/2601/2007 (114§3).
 // ============================================================
@@ -25,10 +26,12 @@
     const THEMES = [
         { id: 'auto',  label: 'Αυτόματο', hint: 'Ακολουθεί το σύστημα' },
         { id: 'light', label: 'Φωτεινό',  hint: 'Εσωτερικό, συννεφιά' },
-        { id: 'sun',   label: 'Ήλιος',    hint: 'Μέγιστη αντίθεση, χωρίς θόλωμα' },
+        { id: 'sun',   label: 'Ήλιος',    hint: 'Μέγιστη αντίθεση στον ήλιο' },
         { id: 'dark',  label: 'Σκούρο',   hint: 'Βράδυ, χαμηλός φωτισμός' },
         { id: 'night', label: 'Νύχτα',    hint: 'Χωρίς λευκές αναλαμπές' }
     ];
+
+    const SCALE_MIN = 0.85, SCALE_MAX = 1.6;
 
     const RECIDIVE_RULES = [
         { key: 'alc_low',  label: 'Αλκοόλ 0,50 – 1,10',       tokens: ['46§7α', '46§7β'], find: { any: ['0,50', '050'] } },
@@ -61,7 +64,7 @@
 
     try {
         const t = localStorage.getItem(THEME_KEY); if (t && THEMES.some(function (x) { return x.id === t; })) st.theme = t;
-        const s = parseFloat(localStorage.getItem(SCALE_KEY)); if (s >= 0.85 && s <= 1.6) st.scale = s;
+        const s = parseFloat(localStorage.getItem(SCALE_KEY)); if (s >= SCALE_MIN && s <= SCALE_MAX) st.scale = s;
         st.fast = localStorage.getItem(FAST_KEY) === '1';
         const so = localStorage.getItem(SORT_KEY); if (so) st.sort = so;
     } catch (e) {}
@@ -341,10 +344,8 @@
         sos: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3l9.5 17H2.5z"/><path d="M12 9.5v4.5"/><circle cx="12" cy="17" r=".9" fill="currentColor"/></svg>',
         repeat: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round"><path d="M2 5v6h6"/><path d="M4.2 15a8.5 8.5 0 1 0 2-8.9L2 11"/></svg>',
         close: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"/></svg>',
-        sun: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><circle cx="12" cy="12" r="4.2"/><path d="M12 2v2.5M12 19.5V22M2 12h2.5M19.5 12H22M4.9 4.9l1.8 1.8M17.3 17.3l1.8 1.8M19.1 4.9l-1.8 1.8M6.7 17.3l-1.8 1.8"/></svg>',
         chev: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="M6 9l6 6 6-6"/></svg>',
         doc: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><path d="M14 2v6h6"/><path d="M8 13h8M8 17h5"/></svg>',
-        bolt: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M13 2L4 14h7l-1 8 9-12h-7z"/></svg>',
         warn: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3l9.5 17H2.5z"/><path d="M12 9.5v4.5"/><circle cx="12" cy="17" r=".9" fill="currentColor"/></svg>',
         pencil: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 20h9"/><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4z"/></svg>',
         cash: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><rect x="2.5" y="6" width="19" height="12" rx="2"/><circle cx="12" cy="12" r="2.6"/><path d="M6 10v4M18 10v4"/></svg>',
@@ -370,6 +371,8 @@
             'body.kl-on .ota-section{padding:0!important;margin:0!important}',
             'body.kl-on .violation-card .card-top{display:none!important}',
             'body.kl-on .violation-card .card-expand-toggle{display:none!important}',
+            /* Ρυθμίσεις εμφάνισης δεν εμφανίζονται στην αρχική */
+            'body.kl-on #klThemeBtn,body.kl-on #klFastBtn,body.kl-on .kl-vt{display:none!important}',
 
             '.kl-bar{margin:8px 12px 0;padding:8px;background:linear-gradient(118deg,var(--kl-navy) 0%,var(--kl-navy2) 58%,#2A2145 100%);border:1px solid rgba(217,179,108,.42);border-radius:15px;box-shadow:0 4px 16px rgba(11,31,58,.24);max-width:776px}',
             '@media(min-width:800px){.kl-bar{margin-left:auto;margin-right:auto}}',
@@ -437,16 +440,12 @@
             'body.kl-on .filters::-webkit-scrollbar-thumb{background:linear-gradient(90deg,var(--kl-gold),var(--kl-goldd));border-radius:6px}',
             'body.kl-on .filters button{height:44px!important;min-height:44px!important;flex:0 0 auto!important}',
             'body.kl-on .filters-wrapper{padding-bottom:6px!important}',
-            'body.kl-on .sort-wrapper{flex-wrap:nowrap!important;overflow-x:auto;overflow-y:hidden;gap:7px!important;padding-bottom:8px!important;scrollbar-width:thin;scrollbar-color:var(--kl-gold) rgba(0,0,0,.06)}',
+            'body.kl-on .sort-wrapper{flex-wrap:nowrap!important;align-items:center;overflow-x:auto;overflow-y:hidden;gap:9px!important;padding-bottom:8px!important;scrollbar-width:thin;scrollbar-color:var(--kl-gold) rgba(0,0,0,.06)}',
             'body.kl-on .sort-wrapper::-webkit-scrollbar{height:7px}',
             'body.kl-on .sort-wrapper::-webkit-scrollbar-track{background:rgba(0,0,0,.05);border-radius:6px}',
             'body.kl-on .sort-wrapper::-webkit-scrollbar-thumb{background:linear-gradient(90deg,var(--kl-gold),var(--kl-goldd));border-radius:6px}',
             'body.kl-on .sort-label{flex:0 0 auto!important;color:var(--text2,#475569)!important}',
-            'body.kl-on #sortSelect{flex:0 0 auto!important;width:170px;min-width:170px;height:44px}',
-            '.kl-vt{flex:0 0 auto;display:inline-flex;align-items:center;gap:6px;height:44px;padding:0 12px;border-radius:12px;border:1px solid var(--border,rgba(0,0,0,.1));background:var(--surface2,rgba(0,0,0,.04));color:var(--text2,#475569);font:inherit;font-size:12.5px;font-weight:800;cursor:pointer;white-space:nowrap}',
-            '.kl-vt svg{width:16px;height:16px}',
-            '.kl-vt.on{background:var(--kl-navy);border-color:var(--kl-navy);color:#fff}',
-            '.kl-vt.sq{width:44px;padding:0;justify-content:center;font-size:14px}',
+            'body.kl-on #sortSelect{flex:0 0 auto!important;width:186px;min-width:186px;height:44px}',
 
             'body.kl-on .violation-card{padding:0;overflow:hidden}',
             'body.kl-on .violation-card.kl-crim{border-left:5px solid #7F1D1D}',
@@ -565,7 +564,7 @@
     }
 
     // ------------------------------------------------------------
-    // ΘΕΜΑ
+    // ΘΕΜΑ / ΚΛΙΜΑΚΑ / ΑΠΟΔΟΣΗ — ελεγχόμενα από τις Ρυθμίσεις
     // ------------------------------------------------------------
     function applyTheme() {
         const b = document.body;
@@ -590,9 +589,39 @@
             localStorage.setItem(SORT_KEY, st.sort);
         } catch (e) {}
     }
+    function notifyView() {
+        try { window.dispatchEvent(new CustomEvent('klviewchange', { detail: getView() })); } catch (e) {}
+    }
+    function rerender() { if (typeof window.render === 'function') { try { window.render(); } catch (e) {} } }
+
+    function getView() {
+        return { theme: st.theme, scale: st.scale, fast: st.fast, sort: st.sort, themes: THEMES.slice(), scaleMin: SCALE_MIN, scaleMax: SCALE_MAX };
+    }
+    function setTheme(id) {
+        if (!THEMES.some(function (t) { return t.id === id; })) return getView();
+        st.theme = id; applyTheme(); savePrefs(); rerender(); notifyView();
+        return getView();
+    }
+    function setScale(n) {
+        let v = parseFloat(n);
+        if (!isFinite(v)) return getView();
+        if (v > 3) v = v / 100;
+        v = Math.max(SCALE_MIN, Math.min(SCALE_MAX, Math.round(v * 100) / 100));
+        st.scale = v; applyScale(); savePrefs(); notifyView();
+        return getView();
+    }
+    function setFast(on) {
+        st.fast = !!on; applyFast(); savePrefs(); notifyView();
+        return getView();
+    }
+    function resetView() {
+        st.theme = 'auto'; st.scale = 1; st.fast = false;
+        applyTheme(); applyScale(); applyFast(); savePrefs(); rerender(); notifyView();
+        return getView();
+    }
 
     // ------------------------------------------------------------
-    // BAR — μόνο κατάσταση, χωρίς εργαλεία
+    // BAR
     // ------------------------------------------------------------
     function buildBar() {
         if (document.getElementById('klBar')) return;
@@ -668,7 +697,7 @@
         });
         window.addEventListener('scroll', function () { if (st.pop) closePop(); }, { passive: true });
 
-        buildViewTools();
+        buildSort();
         paintBar();
     }
 
@@ -739,7 +768,7 @@
             const k = v.getAttribute('data-veh');
             closePop();
             if (typeof window.setVehicle === 'function') window.setVehicle(k);
-            else { try { localStorage.setItem('kok_vehicle', k); } catch (err) {} if (typeof window.render === 'function') window.render(); }
+            else { try { localStorage.setItem('kok_vehicle', k); } catch (err) {} rerender(); }
             paintBar(); return;
         }
         const o = hit('[data-ota]');
@@ -809,88 +838,36 @@
     }
 
     // ------------------------------------------------------------
-    // VIEW TOOLS
+    // ΤΑΞΙΝΟΜΗΣΗ — μόνη ρύθμιση που μένει στην αρχική
     // ------------------------------------------------------------
-    function buildViewTools() {
-        const host = document.querySelector('.sort-wrapper');
-        if (!host) return;
+    function buildSort() {
         const sel = document.getElementById('sortSelect');
-        if (sel && !sel.querySelector('option[value="frequent"]')) {
+        if (!sel) return;
+        if (!sel.querySelector('option[value="frequent"]')) {
             const opt = document.createElement('option');
             opt.value = 'frequent'; opt.textContent = 'Συχνές στο πεδίο';
             sel.insertBefore(opt, sel.firstChild);
         }
-        if (sel) {
-            sel.value = st.sort;
-            if (sel.value !== st.sort) { st.sort = 'severity-asc'; sel.value = st.sort; }
-            if (!sel.__kl) {
-                sel.__kl = true;
-                sel.addEventListener('change', function () {
-                    st.sort = this.value; savePrefs();
-                    if (typeof window.setSort === 'function') window.setSort(this.value);
-                });
-            }
-            if (st.sort === 'frequent') { try { currentSort = 'frequent'; } catch (e) {} }
+        sel.value = st.sort;
+        if (sel.value !== st.sort) { st.sort = 'severity-asc'; sel.value = st.sort; }
+        if (!sel.__kl) {
+            sel.__kl = true;
+            sel.addEventListener('change', function () {
+                st.sort = this.value; savePrefs(); notifyView();
+                if (typeof window.setSort === 'function') window.setSort(this.value);
+            });
         }
-        if (document.getElementById('klThemeBtn')) return;
+        if (st.sort === 'frequent') { try { currentSort = 'frequent'; } catch (e) {} }
 
-        const tb = document.createElement('button');
-        tb.type = 'button'; tb.id = 'klThemeBtn'; tb.className = 'kl-vt';
-        tb.addEventListener('click', function (e) { e.stopPropagation(); showThemePop(tb); });
-        host.appendChild(tb);
-
-        const minus = document.createElement('button');
-        minus.type = 'button'; minus.className = 'kl-vt sq'; minus.textContent = 'A−';
-        minus.addEventListener('click', function () { st.scale = Math.max(0.85, Math.round((st.scale - 0.12) * 100) / 100); applyScale(); savePrefs(); });
-        host.appendChild(minus);
-
-        const plus = document.createElement('button');
-        plus.type = 'button'; plus.className = 'kl-vt sq'; plus.textContent = 'A+';
-        plus.addEventListener('click', function () { st.scale = Math.min(1.6, Math.round((st.scale + 0.12) * 100) / 100); applyScale(); savePrefs(); });
-        host.appendChild(plus);
-
-        const fast = document.createElement('button');
-        fast.type = 'button'; fast.id = 'klFastBtn'; fast.className = 'kl-vt';
-        fast.addEventListener('click', function () {
-            st.fast = !st.fast; applyFast(); savePrefs(); paintViewTools();
-            toast(st.fast ? 'Γρήγορο: χωρίς εφέ.' : 'Γρήγορο: ανενεργό.');
+        // Αφαίρεση τυχόν κουμπιών εμφάνισης από προηγούμενες εκδόσεις
+        ['klThemeBtn', 'klFastBtn'].forEach(function (id) {
+            const el = document.getElementById(id);
+            if (el && el.parentNode) el.parentNode.removeChild(el);
         });
-        host.appendChild(fast);
-        paintViewTools();
+        const host = document.querySelector('.sort-wrapper');
+        if (host) host.querySelectorAll('.kl-vt').forEach(function (el) { el.parentNode.removeChild(el); });
     }
 
-    function paintViewTools() {
-        const tb = document.getElementById('klThemeBtn');
-        if (tb) { const t = THEMES.find(function (x) { return x.id === st.theme; }) || THEMES[0]; setHtml(tb, I.sun + '<span>' + esc(t.label) + '</span>'); }
-        const fb = document.getElementById('klFastBtn');
-        if (fb) { setHtml(fb, I.bolt + '<span>Γρήγορο</span>'); fb.classList.toggle('on', st.fast); }
-    }
-
-    function showThemePop(anchor) {
-        if (st.pop === 'theme') { closePop(); return; }
-        st.pop = 'theme';
-        const p = els.pop;
-        p.innerHTML = '<div class="kl-pop-h">Εμφάνιση</div><div class="kl-pop-b">' +
-            THEMES.map(function (t) {
-                return '<button type="button" class="kl-opt' + (st.theme === t.id ? ' on' : '') + '" data-theme="' + t.id + '">' + esc(t.label) + '<small>' + esc(t.hint) + '</small></button>';
-            }).join('') + '</div>';
-        p.classList.add('on');
-        const r = anchor.getBoundingClientRect();
-        p.style.top = (r.bottom + window.scrollY + 6) + 'px';
-        const w = p.offsetWidth || 320;
-        p.style.left = Math.max(10, Math.min(r.left, window.innerWidth - w - 10)) + 'px';
-        p.onclick = function (e) {
-            const b = e.target.closest ? e.target.closest('[data-theme]') : null;
-            if (!b) return;
-            st.theme = b.getAttribute('data-theme');
-            applyTheme(); savePrefs(); paintViewTools(); closePop();
-            if (typeof window.render === 'function') window.render();
-        };
-    }
-
-    // ------------------------------------------------------------
-    // SORT
-    // ------------------------------------------------------------
     function frequentScore(v, counts) {
         let s = 0;
         try { if (typeof favorites !== 'undefined' && favorites[v.id]) s += 100000; } catch (e) {}
@@ -1028,13 +1005,10 @@
             '</div></div>';
     }
 
-    function toggleAtt(id) {
-        openAtt[id] = !openAtt[id];
-        if (typeof window.render === 'function') window.render();
-    }
+    function toggleAtt(id) { openAtt[id] = !openAtt[id]; rerender(); }
 
     // ------------------------------------------------------------
-    // ΣΥΝΟΛΑ — 107§9 ανά δικαιούχο, 106§10 για μέτρα
+    // ΣΥΝΟΛΑ
     // ------------------------------------------------------------
     function groupFine(list) {
         const fines = list.map(function (v) { const f = fineOf(v); return typeof f === 'number' ? f : 0; })
@@ -1140,17 +1114,14 @@
         applyTheme(); applyScale(); applyFast();
         buildBar(); buildIab(); hook();
         try { if (st.sort === 'frequent' && typeof currentSort !== 'undefined') currentSort = 'frequent'; } catch (e) {}
-        paintBar(); paintFooter(); paintViewTools();
-        if (typeof window.render === 'function') window.render();
+        paintBar(); paintFooter();
+        rerender();
 
-        loadLegal().then(function () {
-            if (typeof window.render === 'function') window.render();
-            paintFooter();
-        });
+        loadLegal().then(function () { rerender(); paintFooter(); });
 
         try {
             const mq = window.matchMedia('(prefers-color-scheme: dark)');
-            const onCh = function () { if (st.theme === 'auto') { applyTheme(); if (typeof window.render === 'function') window.render(); } };
+            const onCh = function () { if (st.theme === 'auto') { applyTheme(); rerender(); notifyView(); } };
             if (mq.addEventListener) mq.addEventListener('change', onCh);
             else if (mq.addListener) mq.addListener(onCh);
         } catch (e) {}
@@ -1175,4 +1146,11 @@
     window.klOpenVehicle = function () { if (els && els.veh) showPop('veh', els.veh); };
     window.klOpenOta = function () { if (els && els.ota) showPop('ota', els.ota); };
     window.klLegal = function () { return legal; };
+
+    // API Ρυθμίσεων — καταναλώνεται από το tools-ui.js
+    window.klGetView = getView;
+    window.klSetTheme = setTheme;
+    window.klSetScale = setScale;
+    window.klSetFast = setFast;
+    window.klResetView = resetView;
 })();
