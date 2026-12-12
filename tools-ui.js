@@ -1,14 +1,13 @@
 // ============================================================
-// tools-ui.js — Συμμάζεμα μενού για συνθήκες πεδίου (FINAL)
+// tools-ui.js — Συμμάζεμα μενού (v2, FINAL)
 //
-// Κάτω μενού: 4 καρτέλες ΜΕ ΕΤΙΚΕΤΕΣ (Αρχική/Αναζήτηση/Σύνοψη/Εργαλεία)
-// «Εργαλεία»: πλέγμα 2×3 με έξι μεγάλους στόχους αντί 12 γραμμών
-// «Αρχείο»: Ημερολόγιο + Εκκρεμότητες σε καρτέλες
-// «Πληροφορίες & Ρυθμίσεις»: όλα τα δευτερεύοντα σε καρτέλες
-// «Σύνοψη»: επιλεγμένα + σύνολα ανά δικαιούχο + PDF
-// Κατάργηση Α–Ω ως ξεχωριστού sheet.
-// Αυτόνομο — δεν πειράζει ui.js. Prefetch legal-meta για offline.
-// Χωρίς MutationObserver. Χωρίς emojis.
+// Κάτω μενού: 3 καρτέλες — Αρχική / Σύνοψη / Εργαλεία
+//   (η Αναζήτηση υπάρχει ήδη στην κορυφή — δεν διπλασιάζεται)
+// «Εργαλεία»: ΜΟΝΟ όσα δεν υπάρχουν στην αρχική οθόνη.
+//   Ταχύτητα/Αλκοόλ, Υποτροπή, Άδεια Κυκλοφορίας είναι ήδη
+//   quick actions στην κεντρική μπάρα — δεν επαναλαμβάνονται.
+// «Πληροφορίες & Ρυθμίσεις»: τα δευτερεύοντα σε καρτέλες.
+// «Σύνοψη»: επιλεγμένα + σύνολα ανά δικαιούχο + αντιγραφή εντύπου.
 // ============================================================
 
 (function () {
@@ -20,9 +19,6 @@
     let legal = null;
     let openSheet = null;
 
-    // ------------------------------------------------------------
-    // ΒΟΗΘΗΤΙΚΑ
-    // ------------------------------------------------------------
     function esc(s) {
         if (typeof window.escapeHtml === 'function') return window.escapeHtml(s);
         return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) {
@@ -55,19 +51,14 @@
         if (typeof window.effectiveFine === 'function') return window.effectiveFine(v);
         return v ? v.fine : 0;
     }
-
-    // Κλήση συνάρτησης με εναλλακτικά ονόματα — ποτέ κρασάρισμα
     function call(names, arg) {
         for (let i = 0; i < names.length; i++) {
             const fn = window[names[i]];
-            if (typeof fn === 'function') {
-                try { fn(arg); return true; } catch (e) { return false; }
-            }
+            if (typeof fn === 'function') { try { fn(arg); return true; } catch (e) { return false; } }
         }
         toast('Η λειτουργία δεν είναι διαθέσιμη σε αυτή την έκδοση.');
         return false;
     }
-
     function beneficiaryOf(v) {
         if (!legal || !legal.beneficiary) return 'ota';
         const hay = String(v.article || '').toLowerCase() + ' ' + String(v.name || '').toLowerCase();
@@ -83,59 +74,45 @@
         return Math.round(t * 100) / 100;
     }
 
-    // ------------------------------------------------------------
-    // ΕΙΚΟΝΙΔΙΑ
-    // ------------------------------------------------------------
     const S = {
         home: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 10.5L12 3l9 7.5"/><path d="M5.5 9.5V21h13V9.5"/><path d="M10 21v-6h4v6"/></svg>',
-        search: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="7"/><path d="M21 21l-4.3-4.3"/></svg>',
         list: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M8 6h13M8 12h13M8 18h13"/><path d="M3.5 6h.01M3.5 12h.01M3.5 18h.01"/></svg>',
         grid: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="7.5" height="7.5" rx="1.6"/><rect x="13.5" y="3" width="7.5" height="7.5" rx="1.6"/><rect x="3" y="13.5" width="7.5" height="7.5" rx="1.6"/><rect x="13.5" y="13.5" width="7.5" height="7.5" rx="1.6"/></svg>',
-        gauge: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><path d="M4 18a8 8 0 1 1 16 0"/><path d="M12 18l4.5-6"/><circle cx="12" cy="18" r="1.4" fill="currentColor"/></svg>',
-        repeat: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><path d="M2 5v6h6"/><path d="M4.2 15a8.5 8.5 0 1 0 2-8.9L2 11"/></svg>',
-        card: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><rect x="2.5" y="5" width="19" height="14" rx="2.5"/><path d="M6 10h5M6 14h8"/></svg>',
         check: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><path d="M9 11l2.5 2.5L16 9"/><rect x="3" y="3" width="18" height="18" rx="3"/></svg>',
-        archive: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="5" rx="1.5"/><path d="M5 9v10a1.5 1.5 0 0 0 1.5 1.5h11A1.5 1.5 0 0 0 19 19V9"/><path d="M10 13h4"/></svg>',
+        book: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><path d="M4 5.5A2.5 2.5 0 0 1 6.5 3H19v16H6.5A2.5 2.5 0 0 0 4 21.5z"/><path d="M8 7h7M8 11h7"/></svg>',
+        folder: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><path d="M3 7.5A2 2 0 0 1 5 5.5h3.8l2 2.5H19a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/></svg>',
         info: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M12 11v5"/><circle cx="12" cy="7.8" r=".9" fill="currentColor"/></svg>',
         close: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"/></svg>',
-        book: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><path d="M4 5.5A2.5 2.5 0 0 1 6.5 3H19v16H6.5A2.5 2.5 0 0 0 4 21.5z"/><path d="M8 7h7M8 11h7"/></svg>',
         phone: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><path d="M5 3.5h3l1.6 4-2 1.4a12 12 0 0 0 5.5 5.5l1.4-2 4 1.6v3a2 2 0 0 1-2.2 2A16.5 16.5 0 0 1 3 5.7 2 2 0 0 1 5 3.5z"/></svg>',
         bell: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><path d="M18 8.5a6 6 0 1 0-12 0c0 6-2.5 7.5-2.5 7.5h17S18 14.5 18 8.5"/><path d="M10.3 20a2 2 0 0 0 3.4 0"/></svg>',
         sun: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round"><circle cx="12" cy="12" r="4.2"/><path d="M12 2v2.5M12 19.5V22M2 12h2.5M19.5 12H22M4.9 4.9l1.8 1.8M17.3 17.3l1.8 1.8M19.1 4.9l-1.8 1.8M6.7 17.3l-1.8 1.8"/></svg>',
         printer: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><path d="M6.5 9V3h11v6"/><rect x="3" y="9" width="18" height="8" rx="2"/><path d="M6.5 14h11v7h-11z"/></svg>',
         doc: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><path d="M14 2v6h6"/><path d="M8 13h8M8 17h5"/></svg>',
-        cash: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><rect x="2.5" y="6" width="19" height="12" rx="2"/><circle cx="12" cy="12" r="2.6"/><path d="M6 10v4M18 10v4"/></svg>',
         trash: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><path d="M4 7h16"/><path d="M9 7V4.5h6V7"/><path d="M6.5 7l1 13h9l1-13"/></svg>'
     };
 
-    // ------------------------------------------------------------
-    // CSS
-    // ------------------------------------------------------------
     function styles() {
         if (document.getElementById('tuStyles')) return;
         const s = document.createElement('style');
         s.id = 'tuStyles';
         s.textContent = [
-            /* Απόκρυψη παλιών επιφανειών */
             'body.kl-tools #moreSheet{display:none!important}',
             'body.kl-tools .alpha-btn{display:none!important}',
             'body.kl-tools #alphaSheet{display:none!important}',
             'body.kl-tools .bottom-nav{display:none!important}',
 
-            /* Κάτω μενού 4 καρτέλες με ετικέτες */
-            '#tuNav{position:fixed;left:0;right:0;bottom:0;z-index:210;display:flex;background:var(--bg2,#fff);border-top:1px solid var(--border,rgba(0,0,0,.1));padding:5px 4px calc(5px + env(safe-area-inset-bottom));box-shadow:0 -4px 18px rgba(11,31,58,.1)}',
-            '#tuNav button{flex:1 1 0;min-width:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;min-height:54px;border:0;background:transparent;color:var(--text2,#5B6B80);font:inherit;font-size:10.5px;font-weight:800;letter-spacing:.2px;cursor:pointer;border-radius:12px;padding:4px 2px;touch-action:manipulation;position:relative}',
-            '#tuNav button svg{width:22px;height:22px}',
+            '#tuNav{position:fixed;left:0;right:0;bottom:0;z-index:210;display:flex;background:var(--bg2,#fff);border-top:1px solid var(--border,rgba(0,0,0,.1));padding:5px 6px calc(5px + env(safe-area-inset-bottom));box-shadow:0 -4px 18px rgba(11,31,58,.1)}',
+            '#tuNav button{flex:1 1 0;min-width:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;min-height:54px;border:0;background:transparent;color:var(--text2,#5B6B80);font:inherit;font-size:11px;font-weight:800;letter-spacing:.2px;cursor:pointer;border-radius:12px;padding:4px 2px;touch-action:manipulation;position:relative}',
+            '#tuNav button svg{width:23px;height:23px}',
             '#tuNav button:active{transform:scale(.94)}',
             '#tuNav button.on{color:#0B1F3A;background:rgba(217,179,108,.18)}',
-            '#tuNav .badge{position:absolute;top:2px;right:calc(50% - 22px);min-width:18px;height:18px;border-radius:999px;background:#DC2626;color:#fff;font-size:10px;font-weight:900;display:flex;align-items:center;justify-content:center;padding:0 4px}',
+            '#tuNav .badge{position:absolute;top:2px;right:calc(50% - 24px);min-width:18px;height:18px;border-radius:999px;background:#DC2626;color:#fff;font-size:10px;font-weight:900;display:flex;align-items:center;justify-content:center;padding:0 4px}',
             'body.kl-tools{padding-bottom:calc(70px + env(safe-area-inset-bottom))}',
             'body.kl-tools .selection-footer{bottom:calc(66px + env(safe-area-inset-bottom))!important}',
             'body.dark #tuNav,body.kl-night #tuNav{background:#0A1526;border-top-color:rgba(217,179,108,.2)}',
             'body.dark #tuNav button,body.kl-night #tuNav button{color:#C0A876}',
             'body.dark #tuNav button.on,body.kl-night #tuNav button.on{color:#F0D9A8;background:rgba(217,179,108,.16)}',
 
-            /* Sheets */
             '.tu-ov{position:fixed;inset:0;z-index:' + SHEET_Z + ';background:rgba(4,21,46,.68);display:none;align-items:flex-end;justify-content:center}',
             '.tu-ov.on{display:flex}',
             '.tu-card{width:100%;max-width:560px;max-height:92vh;display:flex;flex-direction:column;background:var(--bg,#f4f7fb);border-top:4px solid #D9B36C;border-radius:20px 20px 0 0;overflow:hidden;box-shadow:0 -18px 58px rgba(4,21,46,.5)}',
@@ -149,18 +126,16 @@
             '.tu-body::-webkit-scrollbar-track{background:rgba(0,0,0,.06);border-radius:8px}',
             '.tu-body::-webkit-scrollbar-thumb{background:linear-gradient(180deg,#D9B36C,#A8762F);border-radius:8px;border:2px solid transparent;background-clip:padding-box}',
 
-            /* Πλέγμα εργαλείων 2×3 */
             '.tu-grid{display:grid;grid-template-columns:1fr 1fr;gap:10px}',
-            '.tu-tile{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:9px;min-height:104px;padding:12px 8px;border-radius:16px;border:1.5px solid var(--border,rgba(0,0,0,.1));background:var(--bg2,#fff);color:var(--text,#0B1F3A);font:inherit;font-size:12.5px;font-weight:800;line-height:1.3;text-align:center;cursor:pointer;touch-action:manipulation;transition:transform .12s}',
+            '.tu-tile{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:9px;min-height:112px;padding:12px 8px;border-radius:16px;border:1.5px solid var(--border,rgba(0,0,0,.1));background:var(--bg2,#fff);color:var(--text,#0B1F3A);font:inherit;font-size:13px;font-weight:800;line-height:1.3;text-align:center;cursor:pointer;touch-action:manipulation;transition:transform .12s}',
             '.tu-tile:active{transform:scale(.96)}',
-            '.tu-tile svg{width:30px;height:30px;flex:0 0 auto}',
-            '.tu-tile.gold{background:linear-gradient(140deg,#F0D9A8,#D9B36C);border-color:#A8762F;color:#0B1F3A}',
-            '.tu-tile.navy{background:linear-gradient(140deg,#2C4E7E,#16305A);border-color:rgba(217,179,108,.5);color:#EAF0F8}',
-            '.tu-tile.blue{background:linear-gradient(140deg,#1E5AA8,#123F7A);border-color:#123F7A;color:#fff}',
+            '.tu-tile svg{width:32px;height:32px;flex:0 0 auto}',
             '.tu-tile.red{background:linear-gradient(140deg,#DC2626,#991B1B);border-color:#991B1B;color:#fff}',
+            '.tu-tile.navy{background:linear-gradient(140deg,#2C4E7E,#16305A);border-color:rgba(217,179,108,.5);color:#EAF0F8}',
             '.tu-tile .sub{font-size:10px;font-weight:700;opacity:.75;letter-spacing:.3px}',
+            '.tu-hint{margin-top:12px;padding:11px 13px;border-radius:12px;background:rgba(30,90,168,.08);border:1px solid rgba(30,90,168,.25);font-size:11.5px;line-height:1.55;color:var(--text,#1E3A8A)}',
+            '.tu-hint b{display:block;font-weight:800;margin-bottom:4px}',
 
-            /* Καρτέλες */
             '.tu-tabs{display:flex;gap:6px;overflow-x:auto;padding-bottom:9px;margin-bottom:11px;scrollbar-width:none}',
             '.tu-tabs::-webkit-scrollbar{display:none}',
             '.tu-tab{flex:0 0 auto;min-height:42px;padding:0 14px;border-radius:11px;border:1px solid var(--border,rgba(0,0,0,.12));background:var(--surface2,rgba(0,0,0,.04));color:var(--text2,#475569);font:inherit;font-size:12.5px;font-weight:800;cursor:pointer;white-space:nowrap}',
@@ -168,7 +143,6 @@
             '.tu-pane{display:none}',
             '.tu-pane.on{display:block}',
 
-            /* Γραμμές επιλογών */
             '.tu-row{display:flex;align-items:center;gap:11px;width:100%;min-height:56px;padding:10px 13px;border-radius:13px;border:1px solid var(--border,rgba(0,0,0,.08));background:var(--bg2,#fff);color:var(--text,#0B1F3A);font:inherit;font-size:13.5px;font-weight:700;cursor:pointer;text-align:left;margin-bottom:8px;touch-action:manipulation}',
             '.tu-row:active{transform:scale(.99)}',
             '.tu-row svg{width:21px;height:21px;flex:0 0 auto;color:#1E5AA8}',
@@ -177,7 +151,6 @@
             '.tu-sect{margin:14px 0 9px;font-size:10px;font-weight:800;letter-spacing:1.1px;color:var(--text2,#5B6B80);text-transform:uppercase;border-bottom:2px solid #D9B36C;padding-bottom:5px}',
             '.tu-note{font-size:11.5px;color:var(--text2,#5B6B80);line-height:1.55;margin:10px 2px 0}',
 
-            /* Σύνοψη */
             '.tu-sum{background:var(--bg2,#fff);border:1px solid var(--border,rgba(0,0,0,.08));border-radius:14px;padding:12px;margin-bottom:11px}',
             '.tu-sum .tot{display:flex;align-items:baseline;justify-content:space-between;gap:10px;padding:7px 0;border-top:1px solid var(--border,rgba(0,0,0,.07))}',
             '.tu-sum .tot:first-child{border-top:0;padding-top:0}',
@@ -205,14 +178,11 @@
             '.tu-pay summary{cursor:pointer;font-size:11.5px;font-weight:700;color:#1E5AA8}',
             '.tu-pay details p{margin:6px 0 0;font-size:11.5px;color:var(--text2,#42536B)}',
 
-            '@media(max-width:380px){.tu-tile{min-height:96px;font-size:11.5px}.tu-tile svg{width:26px;height:26px}#tuNav button{font-size:10px;min-height:50px}}'
+            '@media(max-width:380px){.tu-tile{min-height:100px;font-size:12px}.tu-tile svg{width:28px;height:28px}#tuNav button{font-size:10.5px;min-height:50px}}'
         ].join('\n');
         document.head.appendChild(s);
     }
 
-    // ------------------------------------------------------------
-    // ΚΑΤΑΣΚΕΥΗ
-    // ------------------------------------------------------------
     function sheet(id, title, sub) {
         const ov = document.createElement('div');
         ov.className = 'tu-ov';
@@ -242,7 +212,6 @@
         nav.setAttribute('aria-label', 'Κύρια πλοήγηση');
         nav.innerHTML =
             '<button type="button" data-tu-nav="home" class="on">' + S.home + '<span>Αρχική</span></button>' +
-            '<button type="button" data-tu-nav="search">' + S.search + '<span>Αναζήτηση</span></button>' +
             '<button type="button" data-tu-nav="sum">' + S.list + '<span>Σύνοψη</span><span class="badge" data-tu-badge hidden>0</span></button>' +
             '<button type="button" data-tu-nav="tools">' + S.grid + '<span>Εργαλεία</span></button>';
         document.body.appendChild(nav);
@@ -250,30 +219,23 @@
         els = {
             nav: nav,
             badge: nav.querySelector('[data-tu-badge]'),
-            tools: sheet('tuTools', 'Εργαλεία', 'ΕΞΙ ΒΑΣΙΚΑ ΓΙΑ ΤΟ ΠΕΔΙΟ'),
-            archive: sheet('tuArchive', 'Αρχείο', 'ΗΜΕΡΟΛΟΓΙΟ · ΕΚΚΡΕΜΟΤΗΤΕΣ'),
+            tools: sheet('tuTools', 'Εργαλεία', 'ΟΣΑ ΔΕΝ ΕΙΝΑΙ ΣΤΗΝ ΑΡΧΙΚΗ'),
             info: sheet('tuInfo', 'Πληροφορίες & Ρυθμίσεις', 'ΔΕΥΤΕΡΕΥΟΝΤΑ'),
             sum: sheet('tuSum', 'Σύνοψη βεβαίωσης', 'ΠΡΟΣ ΕΝΤΥΠΟ')
         };
 
         nav.addEventListener('click', onNav);
         els.tools.addEventListener('click', onTools);
-        els.archive.addEventListener('click', onArchive);
         els.info.addEventListener('click', onInfo);
         els.sum.addEventListener('click', onSum);
-
         document.addEventListener('keydown', function (e) { if (e.key === 'Escape' && openSheet) close(); });
 
         paintTools();
-        paintArchive();
         paintInfo();
         paintBadge();
         setActiveTab('home');
     }
 
-    // ------------------------------------------------------------
-    // Πλοήγηση
-    // ------------------------------------------------------------
     function setActiveTab(k) {
         if (!els) return;
         els.nav.querySelectorAll('[data-tu-nav]').forEach(function (b) {
@@ -292,14 +254,6 @@
             if (typeof window.clearSearch === 'function') { try { window.clearSearch(); } catch (err) {} }
             return;
         }
-        if (k === 'search') {
-            close();
-            setActiveTab('search');
-            const inp = $('#searchInput') || $('input[type="search"]') || $('.search-input');
-            if (inp) { inp.scrollIntoView({ block: 'center', behavior: 'smooth' }); setTimeout(function () { inp.focus(); }, 220); }
-            else toast('Δεν βρέθηκε το πεδίο αναζήτησης.');
-            return;
-        }
         if (k === 'sum') { setActiveTab('sum'); paintSum(); show('sum'); return; }
         if (k === 'tools') { setActiveTab('tools'); show('tools'); return; }
     }
@@ -315,7 +269,7 @@
     }
 
     function close(keepTab) {
-        ['tools', 'archive', 'info', 'sum'].forEach(function (k) { if (els && els[k]) els[k].classList.remove('on'); });
+        ['tools', 'info', 'sum'].forEach(function (k) { if (els && els[k]) els[k].classList.remove('on'); });
         openSheet = null;
         if (typeof window.syncModalLock === 'function') window.syncModalLock();
         else document.body.classList.remove('modal-open');
@@ -330,77 +284,33 @@
     }
 
     // ------------------------------------------------------------
-    // ΕΡΓΑΛΕΙΑ — πλέγμα 2×3
+    // ΕΡΓΑΛΕΙΑ — μόνο όσα λείπουν από την αρχική
     // ------------------------------------------------------------
     function paintTools() {
         const body = els.tools.querySelector('[data-tu-body]');
         setHtml(body,
             '<div class="tu-grid">' +
-            '<button type="button" class="tu-tile gold" data-tu-tool="calc">' + S.gauge + '<span>Ταχύτητα / Αλκοόλ</span><span class="sub">Υπολογισμός</span></button>' +
-            '<button type="button" class="tu-tile navy" data-tu-tool="recid">' + S.repeat + '<span>Υποτροπή</span><span class="sub">2η · 3η διάπραξη</span></button>' +
-            '<button type="button" class="tu-tile blue" data-tu-tool="vehicle">' + S.card + '<span>Άδεια Κυκλοφορίας</span><span class="sub">Μητρώο οχημάτων</span></button>' +
             '<button type="button" class="tu-tile red" data-tu-tool="preflight">' + S.check + '<span>Πριν φύγεις</span><span class="sub">Έλεγχος σημείου</span></button>' +
-            '<button type="button" class="tu-tile" data-tu-tool="archive">' + S.archive + '<span>Αρχείο</span><span class="sub">Ημερολόγιο · Εκκρεμότητες</span></button>' +
+            '<button type="button" class="tu-tile navy" data-tu-tool="ledger">' + S.book + '<span>Ημερολόγιο</span><span class="sub">Καταγραφές βάρδιας</span></button>' +
+            '<button type="button" class="tu-tile" data-tu-tool="docket">' + S.folder + '<span>Εκκρεμότητες</span><span class="sub">Αναμένουν ενέργεια</span></button>' +
             '<button type="button" class="tu-tile" data-tu-tool="info">' + S.info + '<span>Πληροφορίες</span><span class="sub">Νόμοι · Ρυθμίσεις</span></button>' +
             '</div>' +
-            '<p class="tu-note">Οι έξι στόχοι είναι μεγάλοι για χρήση με γάντια. Όλα τα υπόλοιπα βρίσκονται στις «Πληροφορίες».</p>');
+            '<div class="tu-hint"><b>Ήδη στην αρχική οθόνη</b>Ταχύτητα / Αλκοόλ, Υποτροπή και Άδεια Κυκλοφορίας βρίσκονται στη μπάρα κάτω από τον δήμο. Η αναζήτηση είναι στην κορυφή. Δεν επαναλαμβάνονται εδώ.</div>');
     }
 
     function onTools(e) {
         const b = e.target.closest ? e.target.closest('[data-tu-tool]') : null;
         if (!b) return;
         const k = b.getAttribute('data-tu-tool');
-        if (k === 'archive') { paintArchive(); show('archive'); return; }
         if (k === 'info') { paintInfo(); show('info'); return; }
         close();
-        if (k === 'calc') call(['openSanctionCalc', 'openCalculator']);
-        else if (k === 'recid') call(['openRecidivism']);
-        else if (k === 'vehicle') call(['openVehicleCheck', 'openVehicleSheet']);
-        else if (k === 'preflight') call(['openPreflight', 'openPreflightSheet', 'klPreflight', 'openChecklist']);
+        if (k === 'preflight') call(['openPreflight', 'openPreflightSheet', 'klPreflight', 'openChecklist']);
+        else if (k === 'ledger') call(['openLedger', 'openLedgerSheet']);
+        else if (k === 'docket') call(['openDocket', 'openDocketSheet']);
     }
 
     // ------------------------------------------------------------
-    // ΑΡΧΕΙΟ — δύο καρτέλες
-    // ------------------------------------------------------------
-    function paintArchive() {
-        const body = els.archive.querySelector('[data-tu-body]');
-        setHtml(body,
-            '<div class="tu-tabs">' +
-            '<button type="button" class="tu-tab on" data-tu-atab="ledger">Ημερολόγιο</button>' +
-            '<button type="button" class="tu-tab" data-tu-atab="docket">Εκκρεμότητες</button>' +
-            '</div>' +
-            '<div class="tu-pane on" data-tu-apane="ledger">' +
-            '<button type="button" class="tu-row" data-tu-open="ledger">' + S.book +
-            '<span class="tx">Άνοιγμα ημερολογίου<small>Καταγραφές βάρδιας ανά ημέρα και σημείο</small></span></button>' +
-            '<p class="tu-note">Το ημερολόγιο αφορά τη δουλειά μετά τη βεβαίωση, όχι τη στιγμή του ελέγχου.</p>' +
-            '</div>' +
-            '<div class="tu-pane" data-tu-apane="docket">' +
-            '<button type="button" class="tu-row" data-tu-open="docket">' + S.list +
-            '<span class="tx">Άνοιγμα εκκρεμοτήτων<small>Υποθέσεις που περιμένουν ενέργεια ή επίδοση</small></span></button>' +
-            '<p class="tu-note">Οι εκκρεμότητες παραμένουν στη συσκευή σου. Δεν αποστέλλονται πουθενά.</p>' +
-            '</div>');
-    }
-
-    function onArchive(e) {
-        const t = e.target;
-        const tab = t.closest ? t.closest('[data-tu-atab]') : null;
-        if (tab) {
-            const k = tab.getAttribute('data-tu-atab');
-            els.archive.querySelectorAll('[data-tu-atab]').forEach(function (b) { b.classList.toggle('on', b === tab); });
-            els.archive.querySelectorAll('[data-tu-apane]').forEach(function (p) { p.classList.toggle('on', p.getAttribute('data-tu-apane') === k); });
-            return;
-        }
-        const op = t.closest ? t.closest('[data-tu-open]') : null;
-        if (op) {
-            const k = op.getAttribute('data-tu-open');
-            close();
-            if (k === 'ledger') call(['openLedger', 'openLedgerSheet']);
-            else call(['openDocket', 'openDocketSheet']);
-        }
-    }
-
-    // ------------------------------------------------------------
-    // ΠΛΗΡΟΦΟΡΙΕΣ & ΡΥΘΜΙΣΕΙΣ — καρτέλες
+    // ΠΛΗΡΟΦΟΡΙΕΣ & ΡΥΘΜΙΣΕΙΣ
     // ------------------------------------------------------------
     function paintInfo() {
         const body = els.info.querySelector('[data-tu-body]');
@@ -425,13 +335,13 @@
             '<div class="tu-pane" data-tu-ipane="svc">' +
             '<button type="button" class="tu-row" data-tu-do="services">' + S.phone +
             '<span class="tx">Υπηρεσίες & τηλέφωνα<small>Τροχαία, ΚΤΕΟ, τελωνεία, υπηρεσίες μεταφορών</small></span></button>' +
-            '<p class="tu-note">Για έκτακτη ανάγκη χρησιμοποίησε το κουμπί SOS στην κεντρική μπάρα — καλεί αμέσως.</p>' +
+            '<p class="tu-note">Για έκτακτη ανάγκη χρησιμοποίησε το SOS στην κεντρική μπάρα — καλεί αμέσως.</p>' +
             '</div>' +
 
             '<div class="tu-pane" data-tu-ipane="push">' +
             '<button type="button" class="tu-row" data-tu-do="push">' + S.bell +
             '<span class="tx">Ειδοποιήσεις & διάγνωση<small>Ενεργοποίηση, έλεγχος συνδρομής, δοκιμαστική αποστολή</small></span></button>' +
-            '<p class="tu-note">Οι ειδοποιήσεις λειτουργούν μόνο σε εγκατεστημένη εφαρμογή, όχι μέσα από Viber ή WhatsApp.</p>' +
+            '<p class="tu-note">Λειτουργούν μόνο σε εγκατεστημένη εφαρμογή, όχι μέσα από Viber ή WhatsApp.</p>' +
             '</div>' +
 
             '<div class="tu-pane" data-tu-ipane="guide">' +
@@ -446,7 +356,7 @@
             '<div class="tu-pane" data-tu-ipane="view">' +
             '<button type="button" class="tu-row" data-tu-do="theme">' + S.sun +
             '<span class="tx">Θέμα οθόνης<small>Αυτόματο · Φωτεινό · Ήλιος · Σκούρο · Νύχτα</small></span></button>' +
-            '<p class="tu-note">Το μέγεθος γραμμάτων (A− / A+) και η λειτουργία «Γρήγορο» βρίσκονται στη γραμμή ταξινόμησης της κεντρικής οθόνης.</p>' +
+            '<p class="tu-note">Το μέγεθος γραμμάτων (A− / A+) και το «Γρήγορο» βρίσκονται στη γραμμή ταξινόμησης της αρχικής οθόνης.</p>' +
             '</div>');
 
         const basis = els.info.querySelector('[data-tu-basis]');
@@ -513,8 +423,7 @@
         if (ota.length) html += '<div class="tot"><span>Υπέρ ΟΤΑ · ' + ota.length + ' παραβάσεις</span><b>' + fmt(groupFine(ota)) + '</b></div>';
         if (dou.length) html += '<div class="tot"><span>Υπέρ Δημοσίου · ' + dou.length + ' παραβάσεις</span><b class="dou">' + fmt(groupFine(dou)) + '</b></div>';
         html += '<div class="meas">' + (life ? 'Δίπλωμα: δια βίου' : 'Δίπλωμα: ' + lic + ' ημέρες') +
-            ' · Στοιχεία κυκλοφορίας: ' + doc + ' ημέρες · ΣΕΣΟ: ' + pts + ' βαθμοί</div>';
-        html += '</div>';
+            ' · Στοιχεία κυκλοφορίας: ' + doc + ' ημέρες · ΣΕΣΟ: ' + pts + ' βαθμοί</div></div>';
 
         html += '<div class="tu-sect">Παραβάσεις προς μεταφορά στο έντυπο</div>';
         html += sel.map(function (v) {
@@ -538,12 +447,10 @@
 
         const pay = (legal && legal.payment) || null;
         html += '<div class="tu-pay"><b>Πληρωμή</b>' +
-            (pay ? esc(pay.practice.label) + '<br>' + esc(pay.practice.note) :
-                '2 μήνες · ΕΛΤΑ ή Ταμείο Δήμου') +
+            (pay ? esc(pay.practice.label) + '<br>' + esc(pay.practice.note) : '2 μήνες · ΕΛΤΑ ή Ταμείο Δήμου') +
             (pay && pay.statutory ? '<details><summary>Νομικό πλαίσιο — ηλεκτρονική διαδικασία</summary><p>' +
                 esc(pay.statutory.basis) + '<br>Προθεσμία ' + pay.statutory.months + ' μήνες, ' + esc(pay.statutory.method) +
-                '. ' + esc(pay.statutory.note) + '</p></details>' : '') +
-            '</div>';
+                '. ' + esc(pay.statutory.note) + '</p></details>' : '') + '</div>';
 
         html += '<div class="tu-acts">' +
             '<button type="button" class="tu-act p" data-tu-sum="copy">' + S.doc + 'Αντιγραφή για έντυπο</button>' +
@@ -583,9 +490,7 @@
         }
         if (k === 'pdf') {
             close();
-            if (!call(['exportSelectedToPDF', 'exportToPDF', 'generatePDF'])) {
-                setTimeout(function () { window.print(); }, 200);
-            }
+            if (!call(['exportSelectedToPDF', 'exportToPDF', 'generatePDF'])) setTimeout(function () { window.print(); }, 200);
             return;
         }
         if (k === 'copy') copyForForm();
@@ -602,9 +507,7 @@
             lic += s.licenseDays; doc += s.documentDays; pts += (v.points || 0);
             if (s.lifeLicense) life = true;
         });
-        const o = (function () {
-            try { return JSON.parse(localStorage.getItem('kok_selected_ota') || 'null'); } catch (e) { return null; }
-        })();
+        const o = (function () { try { return JSON.parse(localStorage.getItem('kok_selected_ota') || 'null'); } catch (e) { return null; } })();
         let addr = '';
         try { addr = localStorage.getItem('kok_last_address') || ''; } catch (e) {}
         const now = new Date();
@@ -612,7 +515,8 @@
 
         const L = [];
         if (o) L.push('ΔΗΜΟΣ / ΟΤΑ: ' + o.name + ' · ' + o.code);
-        L.push('ΗΜΕΡΟΜΗΝΙΑ: ' + days[now.getDay()] + ' ' + now.toLocaleDateString('el-GR') + ' · ΩΡΑ: ' + now.toLocaleTimeString('el-GR', { hour: '2-digit', minute: '2-digit' }));
+        L.push('ΗΜΕΡΟΜΗΝΙΑ: ' + days[now.getDay()] + ' ' + now.toLocaleDateString('el-GR') +
+            ' · ΩΡΑ: ' + now.toLocaleTimeString('el-GR', { hour: '2-digit', minute: '2-digit' }));
         if (addr) L.push('ΣΗΜΕΙΟ: ' + addr);
         L.push('');
         L.push('Α) ΑΡΘΡΑ / ΠΡΟΣΤΙΜΑ:');

@@ -1,10 +1,10 @@
 // ============================================================
-// layout.js — Διάταξη πεδίου (v10, FINAL)
+// layout.js — Διάταξη πεδίου (v11, FINAL)
 // Πιστή εφαρμογή νόμου μέσω legal-meta.json.
-// Νέα πεδία ΜΟΝΟ στις παραβάσεις που αφορούν.
-// Collapsible πάνελ «ΠΡΟΣΟΧΗ» όταν υπάρχουν πολλές ενδείξεις.
+// ΠΡΟΣΟΧΗ collapsible: ΜΟΝΟ όσα δεν φαίνονται αλλού στην κάρτα
+// και αλλάζουν την ενέργεια του αστυνομικού.
+// Χωρίς γενικές υπενθυμίσεις διαδικασίας σε κάθε κάρτα.
 // ΣΕΣΟ κατά ΚΥΑ 21504/2601/2007 (114§3).
-// Χωρίς MutationObserver. Χωρίς emojis.
 // ============================================================
 
 (function () {
@@ -194,10 +194,10 @@
         if (!legal || !legal.beneficiary) return 'ota';
         const hay = nz(v.article) + ' ' + nz(v.name);
         const pub = legal.beneficiary.publicLaws || [];
-        const isPublic = pub.some(function (l) { return hay.indexOf(nz(l)) >= 0; });
-        return isPublic ? 'dou' : 'ota';
+        return pub.some(function (l) { return hay.indexOf(nz(l)) >= 0; }) ? 'dou' : 'ota';
     }
 
+    // Μόνο όσα ΔΕΝ φαίνονται αλλού στην κάρτα και αλλάζουν ενέργεια.
     function attentionItems(v) {
         const out = [];
         if (!legal) return out;
@@ -206,18 +206,14 @@
         const s = sanctionsOf(v);
         const art = String(v.article || '');
 
-        if (v.criminal) {
-            out.push({ tone: 'danger', title: 'Πλημμέλημα — απαιτείται δικογραφία',
-                text: 'Πέραν της διοικητικής βεβαίωσης απαιτείται σχηματισμός δικογραφίας. ' + (v.details || '') });
-        }
         if (m.reduction) {
-            out.push({ tone: 'ok', title: m.reduction.text.split('—')[0].trim(), text: m.reduction.text });
+            out.push({ tone: 'ok', title: 'Έκπτωση ' + fmt(m.reduction.amount) + ' εντός ' + m.reduction.days + ' ημερών', text: m.reduction.text });
         }
         if (m.noReduction) out.push({ tone: 'warn', title: 'Δεν ισχύει η έκπτωση των 45 €', text: m.noReduction });
-
         if (m.indefinite) out.push({ tone: 'danger', title: 'Αφαίρεση χωρίς ορισμένη διάρκεια', text: m.indefinite });
 
-        if (R.extension && articleMatch(art, R.extension.articles) && (s.documentDays > 0 || s.immobilizationDays > 0 || /90§|85§|19§2|36§6/.test(art))) {
+        if (R.extension && articleMatch(art, R.extension.articles) &&
+            (s.documentDays > 0 || s.immobilizationDays > 0 || /90§|85§|19§2|36§6/.test(art))) {
             out.push({ tone: R.extension.tone, title: R.extension.title, text: R.extension.text });
         }
         if (R.returnPayment && articleMatch(art, R.returnPayment.articles)) {
@@ -231,7 +227,8 @@
                 out.push({ tone: R.taxiExempt.tone, title: R.taxiExempt.title, text: R.taxiExempt.text });
             }
         }
-        if (R.parkingRepeat && v.category === R.parkingRepeat.category) {
+        // Μόνο σε στάθμευση με αφαίρεση άδειας — όχι σε κάθε κάρτα στάθμευσης
+        if (R.parkingRepeat && v.category === R.parkingRepeat.category && s.licenseDays > 0) {
             out.push({ tone: R.parkingRepeat.tone, title: R.parkingRepeat.title, text: R.parkingRepeat.text });
         }
         if (R.parkingDocs && v.category === R.parkingDocs.category && s.licenseDays > 0) {
@@ -239,33 +236,29 @@
         }
         if (m.pair) {
             const p = byId(m.pair);
-            out.push({ tone: 'warn', title: 'Συνδυάζεται με δεύτερη εγγραφή',
-                text: 'Η κύρωση κατανέμεται σε δύο πρόσωπα. Βεβαίωσε και την: ' + (p ? p.name + ' (' + p.article + ')' : '#' + m.pair) + '.' });
+            out.push({ tone: 'warn', title: 'Βεβαίωσε και τη δεύτερη εγγραφή',
+                text: 'Η κύρωση κατανέμεται σε δύο πρόσωπα: ' + (p ? p.name + ' (' + p.article + ')' : '#' + m.pair) + '.' });
         }
         if (m.exclusive && m.exclusive.length) {
             const names = m.exclusive.map(function (id) { const p = byId(id); return p ? p.name : '#' + id; }).join(' · ');
-            out.push({ tone: 'danger', title: 'Αμοιβαίος αποκλεισμός — μην επιλέξεις και τις δύο',
+            out.push({ tone: 'danger', title: 'Μην επιλέξεις και τις δύο',
                 text: (m.exclusiveNote || '') + ' Εναλλακτικές: ' + names + '.' });
         }
         if (m.sibling) {
             const p = byId(m.sibling);
-            out.push({ tone: 'warn', title: 'Υπάρχει η ελαφρύτερη περίπτωση',
+            out.push({ tone: 'warn', title: 'Υπάρχει ελαφρύτερη περίπτωση',
                 text: (m.siblingNote || '') + (p ? ' → ' + p.name + ' (' + p.article + ')' : '') });
-        }
-        if (m.offloader || m.offloaderRange) {
-            out.push({ tone: 'info', title: 'Πρόστιμο υπευθύνου φόρτωσης',
-                text: (m.offloaderNote || '') + (m.offloaderRange ? ' Εύρος ' + m.offloaderRange[0] + '–' + m.offloaderRange[1] + ' € ανάλογα με τη βαρύτητα.' : '') });
         }
         if (m.pair && R.ownerDriver) {
             out.push({ tone: R.ownerDriver.tone, title: R.ownerDriver.title, text: R.ownerDriver.text });
         }
-        if ((s.licenseDays > 0 || s.documentDays > 0) && R.onsite) {
-            out.push({ tone: R.onsite.tone, title: R.onsite.title, text: R.onsite.text });
+        if (v.criminal) {
+            out.push({ tone: 'danger', title: 'Απαιτείται δικογραφία', text: 'Πέραν της διοικητικής βεβαίωσης σχηματίζεται δικογραφία.' });
         }
         if (m.note) out.push({ tone: 'info', title: 'Σημείωση', text: m.note });
 
         const seen = {};
-        return out.filter(function (i) { const k = i.title; if (seen[k]) return false; seen[k] = true; return true; });
+        return out.filter(function (i) { if (seen[i.title]) return false; seen[i.title] = true; return true; });
     }
 
     // ------------------------------------------------------------
@@ -356,7 +349,6 @@
         doc: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><path d="M14 2v6h6"/><path d="M8 13h8M8 17h5"/></svg>',
         bolt: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M13 2L4 14h7l-1 8 9-12h-7z"/></svg>',
         warn: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3l9.5 17H2.5z"/><path d="M12 9.5v4.5"/><circle cx="12" cy="17" r=".9" fill="currentColor"/></svg>',
-        truck: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M2 7h11v9H2z"/><path d="M13 10h4l3 3v3h-7z"/><circle cx="6" cy="18" r="1.8"/><circle cx="17" cy="18" r="1.8"/></svg>',
         pencil: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 20h9"/><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4z"/></svg>',
         cash: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><rect x="2.5" y="6" width="19" height="12" rx="2"/><circle cx="12" cy="12" r="2.6"/><path d="M6 10v4M18 10v4"/></svg>',
         clock: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3.5 2"/></svg>'
@@ -501,28 +493,28 @@
             'body.dark .kc.half,body.kl-night .kc.half{color:#86EFAC}',
             'body.dark .kc.dou,body.kl-night .kc.dou{color:#C4B5FD}',
 
-            '.kl-rec{display:inline-flex;align-items:center;gap:6px;margin-top:7px;min-height:38px;padding:0 12px;border-radius:10px;border:1.5px solid rgba(217,119,6,.5);background:linear-gradient(120deg,rgba(217,119,6,.16),rgba(217,179,108,.1));color:#8A4B08;font:inherit;font-size:calc(11.5px * var(--kl-scale));font-weight:800;cursor:pointer}',
+            '.kl-rec{display:inline-flex;align-items:center;gap:6px;margin-top:7px;min-height:36px;padding:0 12px;border-radius:10px;border:1.5px solid rgba(217,119,6,.5);background:linear-gradient(120deg,rgba(217,119,6,.16),rgba(217,179,108,.1));color:#8A4B08;font:inherit;font-size:calc(11.5px * var(--kl-scale));font-weight:800;cursor:pointer}',
             '.kl-rec svg{width:15px;height:15px;flex:0 0 auto}',
             '.kl-rec .rt{opacity:.75;font-weight:700}',
             '.kl-rec .rc{width:14px;height:14px;opacity:.6}',
             'body.dark .kl-rec,body.kl-night .kl-rec{color:#FCD34D;border-color:rgba(217,119,6,.6)}',
 
-            /* ΠΡΟΣΟΧΗ — collapsible */
-            '.kl-att{margin-top:8px}',
-            '.kl-att-b{display:flex;align-items:center;gap:8px;width:100%;min-height:42px;padding:0 12px;border-radius:11px;border:1.5px solid rgba(220,38,38,.55);background:linear-gradient(120deg,rgba(220,38,38,.12),rgba(217,119,6,.1));color:#7F1D1D;font:inherit;font-size:calc(11.5px * var(--kl-scale));font-weight:900;letter-spacing:.9px;cursor:pointer;text-align:left;touch-action:manipulation}',
-            '.kl-att-b svg{width:16px;height:16px;flex:0 0 auto;color:#DC2626}',
-            '.kl-att-b .n{margin-left:auto;display:inline-flex;align-items:center;gap:5px;font-size:10.5px;font-weight:800;letter-spacing:.3px;background:#DC2626;color:#fff;border-radius:999px;padding:2px 9px}',
-            '.kl-att-b .cv{width:14px;height:14px;flex:0 0 auto;transition:transform .2s}',
+            '.kl-att{margin-top:7px}',
+            '.kl-att-b{display:flex;align-items:center;gap:7px;width:100%;min-height:36px;padding:0 11px;border-radius:10px;border:1.5px solid rgba(220,38,38,.55);background:linear-gradient(120deg,rgba(220,38,38,.12),rgba(217,119,6,.1));color:#7F1D1D;font:inherit;font-size:calc(11px * var(--kl-scale));font-weight:900;letter-spacing:.9px;cursor:pointer;text-align:left;touch-action:manipulation}',
+            '.kl-att-b svg{width:15px;height:15px;flex:0 0 auto;color:#DC2626}',
+            '.kl-att-b .n{margin-left:auto;display:inline-flex;align-items:center;font-size:10px;font-weight:800;letter-spacing:.2px;background:#DC2626;color:#fff;border-radius:999px;padding:2px 8px}',
+            '.kl-att-b .cv{width:13px;height:13px;flex:0 0 auto;transition:transform .2s}',
             '.kl-att-b.on .cv{transform:rotate(180deg)}',
             '.kl-att-b.on{background:linear-gradient(120deg,rgba(220,38,38,.2),rgba(217,119,6,.16))}',
             'body.dark .kl-att-b,body.kl-night .kl-att-b{color:#FCA5A5}',
-            '.kl-att-p{display:none;margin-top:7px;border-left:3px solid #DC2626;border-radius:0 11px 11px 0;background:var(--surface2,rgba(0,0,0,.04));padding:9px 11px}',
-            '.kl-att-p.open{display:block;animation:fadeSlideDown .2s ease}',
-            '.kl-ai{padding:8px 0;border-top:1px solid var(--border,rgba(0,0,0,.07))}',
+            '.kl-att-p{display:none;margin-top:6px;border-left:3px solid #DC2626;border-radius:0 10px 10px 0;background:var(--surface2,rgba(0,0,0,.04));padding:8px 10px}',
+            '.kl-att-p.open{display:block;animation:fadeSlideDown .18s ease}',
+            '.kl-ai{padding:7px 0;border-top:1px solid var(--border,rgba(0,0,0,.07))}',
             '.kl-ai:first-child{border-top:0;padding-top:0}',
-            '.kl-ai b{display:flex;align-items:center;gap:6px;font-size:calc(12px * var(--kl-scale));font-weight:800;line-height:1.3}',
-            '.kl-ai b i{width:7px;height:7px;border-radius:50%;flex:0 0 auto;font-style:normal}',
-            '.kl-ai p{margin:4px 0 0;font-size:calc(11.5px * var(--kl-scale));line-height:1.55;color:var(--text2,#42536B)}',
+            '.kl-ai:last-child{padding-bottom:0}',
+            '.kl-ai b{display:flex;align-items:center;gap:6px;font-size:calc(11.5px * var(--kl-scale));font-weight:800;line-height:1.3}',
+            '.kl-ai b i{width:6px;height:6px;border-radius:50%;flex:0 0 auto;font-style:normal}',
+            '.kl-ai p{margin:3px 0 0;font-size:calc(11px * var(--kl-scale));line-height:1.5;color:var(--text2,#42536B)}',
             '.kl-ai.danger b{color:#9F1239}.kl-ai.danger b i{background:#DC2626}',
             '.kl-ai.warn b{color:#92400E}.kl-ai.warn b i{background:#D97706}',
             '.kl-ai.info b{color:#1E3A8A}.kl-ai.info b i{background:#1E5AA8}',
@@ -984,13 +976,12 @@
 
     function sanctionChips(v, s, m) {
         const chips = [];
-        const indef = !!m.indefinite;
         if (s.lifeLicense) chips.push('<span class="kc life">' + I.card + 'Δίπλωμα δια βίου</span>');
         else if (s.licenseDays > 0) chips.push('<span class="kc lic">' + I.card + 'Δίπλ. ' + s.licenseDays + ' ημ.</span>');
         if (s.documentDays > 0) chips.push('<span class="kc doc">' + I.plate + 'Στοιχ. ' + s.documentDays + ' ημ.</span>');
         if (s.immobilizationDays > 0) chips.push('<span class="kc imm">' + I.warn + 'Ακινητ. ' + s.immobilizationDays + ' ημ.</span>');
         if (m.immobilizationHours) chips.push('<span class="kc imm">' + I.clock + 'Ακινητ. ' + m.immobilizationHours + ' ωρών</span>');
-        if (indef) chips.push('<span class="kc inf">' + I.warn + 'Αόριστη αφαίρεση</span>');
+        if (m.indefinite) chips.push('<span class="kc inf">' + I.warn + 'Αόριστη αφαίρεση</span>');
         if (v.points > 0) chips.push('<span class="kc pts">' + I.star + 'ΣΕΣΟ ' + v.points + '</span>');
         if (!chips.length) chips.push('<span class="kc none">' + I.check + 'Καμία αφαίρεση</span>');
         if (v.criminal) chips.push('<span class="kc crim">ΠΛΗΜΜΕΛΗΜΑ</span>');
