@@ -1,11 +1,11 @@
 // ============================================================
-// sw.js — Service Worker (kok-v68, final)
+// sw.js — Service Worker (kok-v69, final)
 // Core precache + πινακίδες SVG offline + push notifications.
 // Το push-doctor.js αφαιρέθηκε (404): η διάγνωση ζει στο push.js.
 // Οι κλήσεις σε geocoding/OpenCar δεν περνούν από την cache.
 // ============================================================
 
-const CACHE_VERSION = 'kok-v68';
+const CACHE_VERSION = 'kok-v69';
 const RUNTIME_CACHE = CACHE_VERSION + '-rt';
 const MAX_RUNTIME_ENTRIES = 80;
 
@@ -38,6 +38,8 @@ const CORE_URLS = [
   './docket.js',
   './dashboard.js',
   './layout.js',
+  './legal-meta.json', 
+  './tools-ui.js',
   './vehicle-check.js',
   './first-aid.js',
   './privacy.html',
