@@ -1,13 +1,10 @@
 // ============================================================
-// tools-ui.js — Συμμάζεμα μενού (v2, FINAL)
+// tools-ui.js — Συμμάζεμα μενού (v3, FINAL)
 //
-// Κάτω μενού: 3 καρτέλες — Αρχική / Σύνοψη / Εργαλεία
-//   (η Αναζήτηση υπάρχει ήδη στην κορυφή — δεν διπλασιάζεται)
-// «Εργαλεία»: ΜΟΝΟ όσα δεν υπάρχουν στην αρχική οθόνη.
-//   Ταχύτητα/Αλκοόλ, Υποτροπή, Άδεια Κυκλοφορίας είναι ήδη
-//   quick actions στην κεντρική μπάρα — δεν επαναλαμβάνονται.
-// «Πληροφορίες & Ρυθμίσεις»: τα δευτερεύοντα σε καρτέλες.
-// «Σύνοψη»: επιλεγμένα + σύνολα ανά δικαιούχο + αντιγραφή εντύπου.
+// Αρχική οθόνη: ΜΟΝΟ κατάσταση (όχημα, ΟΤΑ, SOS, σημείο) + κάρτες.
+// Εργαλεία: ΟΛΑ τα εργαλεία σε πλέγμα 2×3 με μεγάλους στόχους.
+// Κάτω μενού: Αρχική / Σύνοψη / Εργαλεία (η αναζήτηση είναι στην κορυφή).
+// Πληροφορίες & Ρυθμίσεις: τα δευτερεύοντα σε καρτέλες.
 // ============================================================
 
 (function () {
@@ -32,7 +29,6 @@
     }
     function toast(m) { if (typeof window.showToast === 'function') window.showToast(m); }
     function setHtml(el, h) { if (el && el.__h !== h) { el.__h = h; el.innerHTML = h; } }
-    function $(s) { return document.querySelector(s); }
     function catalog() {
         try { if (typeof data !== 'undefined' && Array.isArray(data)) return data; } catch (e) {}
         return [];
@@ -78,6 +74,9 @@
         home: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 10.5L12 3l9 7.5"/><path d="M5.5 9.5V21h13V9.5"/><path d="M10 21v-6h4v6"/></svg>',
         list: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M8 6h13M8 12h13M8 18h13"/><path d="M3.5 6h.01M3.5 12h.01M3.5 18h.01"/></svg>',
         grid: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="7.5" height="7.5" rx="1.6"/><rect x="13.5" y="3" width="7.5" height="7.5" rx="1.6"/><rect x="3" y="13.5" width="7.5" height="7.5" rx="1.6"/><rect x="13.5" y="13.5" width="7.5" height="7.5" rx="1.6"/></svg>',
+        gauge: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><path d="M4 18a8 8 0 1 1 16 0"/><path d="M12 18l4.5-6"/><circle cx="12" cy="18" r="1.4" fill="currentColor"/></svg>',
+        repeat: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><path d="M2 5v6h6"/><path d="M4.2 15a8.5 8.5 0 1 0 2-8.9L2 11"/></svg>',
+        card: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><rect x="2.5" y="5" width="19" height="14" rx="2.5"/><path d="M6 10h5M6 14h8"/></svg>',
         check: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><path d="M9 11l2.5 2.5L16 9"/><rect x="3" y="3" width="18" height="18" rx="3"/></svg>',
         book: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><path d="M4 5.5A2.5 2.5 0 0 1 6.5 3H19v16H6.5A2.5 2.5 0 0 0 4 21.5z"/><path d="M8 7h7M8 11h7"/></svg>',
         folder: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><path d="M3 7.5A2 2 0 0 1 5 5.5h3.8l2 2.5H19a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/></svg>',
@@ -88,7 +87,8 @@
         sun: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round"><circle cx="12" cy="12" r="4.2"/><path d="M12 2v2.5M12 19.5V22M2 12h2.5M19.5 12H22M4.9 4.9l1.8 1.8M17.3 17.3l1.8 1.8M19.1 4.9l-1.8 1.8M6.7 17.3l-1.8 1.8"/></svg>',
         printer: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><path d="M6.5 9V3h11v6"/><rect x="3" y="9" width="18" height="8" rx="2"/><path d="M6.5 14h11v7h-11z"/></svg>',
         doc: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><path d="M14 2v6h6"/><path d="M8 13h8M8 17h5"/></svg>',
-        trash: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><path d="M4 7h16"/><path d="M9 7V4.5h6V7"/><path d="M6.5 7l1 13h9l1-13"/></svg>'
+        trash: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><path d="M4 7h16"/><path d="M9 7V4.5h6V7"/><path d="M6.5 7l1 13h9l1-13"/></svg>',
+        chev: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M9 6l6 6-6 6"/></svg>'
     };
 
     function styles() {
@@ -125,14 +125,23 @@
             '.tu-body::-webkit-scrollbar{width:11px}',
             '.tu-body::-webkit-scrollbar-track{background:rgba(0,0,0,.06);border-radius:8px}',
             '.tu-body::-webkit-scrollbar-thumb{background:linear-gradient(180deg,#D9B36C,#A8762F);border-radius:8px;border:2px solid transparent;background-clip:padding-box}',
+            '.tu-body::-webkit-scrollbar-thumb:hover{background:linear-gradient(180deg,#F0D9A8,#D9B36C);background-clip:padding-box}',
 
             '.tu-grid{display:grid;grid-template-columns:1fr 1fr;gap:10px}',
             '.tu-tile{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:9px;min-height:112px;padding:12px 8px;border-radius:16px;border:1.5px solid var(--border,rgba(0,0,0,.1));background:var(--bg2,#fff);color:var(--text,#0B1F3A);font:inherit;font-size:13px;font-weight:800;line-height:1.3;text-align:center;cursor:pointer;touch-action:manipulation;transition:transform .12s}',
             '.tu-tile:active{transform:scale(.96)}',
             '.tu-tile svg{width:32px;height:32px;flex:0 0 auto}',
-            '.tu-tile.red{background:linear-gradient(140deg,#DC2626,#991B1B);border-color:#991B1B;color:#fff}',
+            '.tu-tile.gold{background:linear-gradient(140deg,#F0D9A8,#D9B36C);border-color:#A8762F;color:#0B1F3A}',
             '.tu-tile.navy{background:linear-gradient(140deg,#2C4E7E,#16305A);border-color:rgba(217,179,108,.5);color:#EAF0F8}',
+            '.tu-tile.blue{background:linear-gradient(140deg,#1E5AA8,#123F7A);border-color:#123F7A;color:#fff}',
+            '.tu-tile.red{background:linear-gradient(140deg,#DC2626,#991B1B);border-color:#991B1B;color:#fff}',
             '.tu-tile .sub{font-size:10px;font-weight:700;opacity:.75;letter-spacing:.3px}',
+            '.tu-wide{display:flex;align-items:center;gap:11px;width:100%;min-height:58px;margin-top:10px;padding:10px 14px;border-radius:14px;border:1.5px solid var(--border,rgba(0,0,0,.1));background:var(--bg2,#fff);color:var(--text,#0B1F3A);font:inherit;font-size:13.5px;font-weight:800;cursor:pointer;text-align:left;touch-action:manipulation}',
+            '.tu-wide:active{transform:scale(.99)}',
+            '.tu-wide svg{width:22px;height:22px;flex:0 0 auto;color:#1E5AA8}',
+            '.tu-wide .tx{flex:1;min-width:0}',
+            '.tu-wide .tx small{display:block;font-size:11px;font-weight:600;color:var(--text2,#64748B);margin-top:2px}',
+            '.tu-wide .cv{width:16px;height:16px;flex:0 0 auto;color:var(--muted,#94A3B8)}',
             '.tu-hint{margin-top:12px;padding:11px 13px;border-radius:12px;background:rgba(30,90,168,.08);border:1px solid rgba(30,90,168,.25);font-size:11.5px;line-height:1.55;color:var(--text,#1E3A8A)}',
             '.tu-hint b{display:block;font-weight:800;margin-bottom:4px}',
 
@@ -219,7 +228,7 @@
         els = {
             nav: nav,
             badge: nav.querySelector('[data-tu-badge]'),
-            tools: sheet('tuTools', 'Εργαλεία', 'ΟΣΑ ΔΕΝ ΕΙΝΑΙ ΣΤΗΝ ΑΡΧΙΚΗ'),
+            tools: sheet('tuTools', 'Εργαλεία', 'ΟΛΑ ΣΕ ΕΝΑ ΣΗΜΕΙΟ'),
             info: sheet('tuInfo', 'Πληροφορίες & Ρυθμίσεις', 'ΔΕΥΤΕΡΕΥΟΝΤΑ'),
             sum: sheet('tuSum', 'Σύνοψη βεβαίωσης', 'ΠΡΟΣ ΕΝΤΥΠΟ')
         };
@@ -255,7 +264,7 @@
             return;
         }
         if (k === 'sum') { setActiveTab('sum'); paintSum(); show('sum'); return; }
-        if (k === 'tools') { setActiveTab('tools'); show('tools'); return; }
+        if (k === 'tools') { setActiveTab('tools'); paintTools(); show('tools'); return; }
     }
 
     function show(k) {
@@ -284,18 +293,23 @@
     }
 
     // ------------------------------------------------------------
-    // ΕΡΓΑΛΕΙΑ — μόνο όσα λείπουν από την αρχική
+    // ΕΡΓΑΛΕΙΑ — όλα εδώ, τίποτα στην αρχική
     // ------------------------------------------------------------
     function paintTools() {
         const body = els.tools.querySelector('[data-tu-body]');
         setHtml(body,
             '<div class="tu-grid">' +
+            '<button type="button" class="tu-tile gold" data-tu-tool="calc">' + S.gauge + '<span>Ταχύτητα / Αλκοόλ</span><span class="sub">Υπολογισμός κλιμάκωσης</span></button>' +
+            '<button type="button" class="tu-tile navy" data-tu-tool="recid">' + S.repeat + '<span>Υποτροπή</span><span class="sub">2η · 3η διάπραξη</span></button>' +
+            '<button type="button" class="tu-tile blue" data-tu-tool="vehicle">' + S.card + '<span>Άδεια Κυκλοφορίας</span><span class="sub">Μητρώο οχημάτων</span></button>' +
             '<button type="button" class="tu-tile red" data-tu-tool="preflight">' + S.check + '<span>Πριν φύγεις</span><span class="sub">Έλεγχος σημείου</span></button>' +
-            '<button type="button" class="tu-tile navy" data-tu-tool="ledger">' + S.book + '<span>Ημερολόγιο</span><span class="sub">Καταγραφές βάρδιας</span></button>' +
+            '<button type="button" class="tu-tile" data-tu-tool="ledger">' + S.book + '<span>Ημερολόγιο</span><span class="sub">Καταγραφές βάρδιας</span></button>' +
             '<button type="button" class="tu-tile" data-tu-tool="docket">' + S.folder + '<span>Εκκρεμότητες</span><span class="sub">Αναμένουν ενέργεια</span></button>' +
-            '<button type="button" class="tu-tile" data-tu-tool="info">' + S.info + '<span>Πληροφορίες</span><span class="sub">Νόμοι · Ρυθμίσεις</span></button>' +
             '</div>' +
-            '<div class="tu-hint"><b>Ήδη στην αρχική οθόνη</b>Ταχύτητα / Αλκοόλ, Υποτροπή και Άδεια Κυκλοφορίας βρίσκονται στη μπάρα κάτω από τον δήμο. Η αναζήτηση είναι στην κορυφή. Δεν επαναλαμβάνονται εδώ.</div>');
+            '<button type="button" class="tu-wide" data-tu-tool="info">' + S.info +
+            '<span class="tx">Πληροφορίες & Ρυθμίσεις<small>Νόμοι · Υπηρεσίες · Ειδοποιήσεις · Οδηγός · Εμφάνιση</small></span>' +
+            '<span class="cv">' + S.chev + '</span></button>' +
+            '<div class="tu-hint"><b>Η αρχική οθόνη μένει καθαρή</b>Εκεί βλέπεις μόνο όχημα, δήμο, σημείο ελέγχου και τις παραβάσεις. Όλοι οι υπολογισμοί και οι έλεγχοι ανοίγουν από εδώ, με μεγάλους στόχους για χρήση με γάντια.</div>');
     }
 
     function onTools(e) {
@@ -304,7 +318,10 @@
         const k = b.getAttribute('data-tu-tool');
         if (k === 'info') { paintInfo(); show('info'); return; }
         close();
-        if (k === 'preflight') call(['openPreflight', 'openPreflightSheet', 'klPreflight', 'openChecklist']);
+        if (k === 'calc') call(['openSanctionCalc', 'openCalculator']);
+        else if (k === 'recid') call(['openRecidivism']);
+        else if (k === 'vehicle') call(['openVehicleCheck', 'openVehicleSheet']);
+        else if (k === 'preflight') call(['openPreflight', 'openPreflightSheet', 'klPreflight', 'openChecklist']);
         else if (k === 'ledger') call(['openLedger', 'openLedgerSheet']);
         else if (k === 'docket') call(['openDocket', 'openDocketSheet']);
     }
@@ -335,7 +352,7 @@
             '<div class="tu-pane" data-tu-ipane="svc">' +
             '<button type="button" class="tu-row" data-tu-do="services">' + S.phone +
             '<span class="tx">Υπηρεσίες & τηλέφωνα<small>Τροχαία, ΚΤΕΟ, τελωνεία, υπηρεσίες μεταφορών</small></span></button>' +
-            '<p class="tu-note">Για έκτακτη ανάγκη χρησιμοποίησε το SOS στην κεντρική μπάρα — καλεί αμέσως.</p>' +
+            '<p class="tu-note">Για έκτακτη ανάγκη χρησιμοποίησε το SOS στην αρχική οθόνη — καλεί αμέσως.</p>' +
             '</div>' +
 
             '<div class="tu-pane" data-tu-ipane="push">' +

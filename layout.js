@@ -1,9 +1,9 @@
 // ============================================================
-// layout.js — Διάταξη πεδίου (v11, FINAL)
-// Πιστή εφαρμογή νόμου μέσω legal-meta.json.
-// ΠΡΟΣΟΧΗ collapsible: ΜΟΝΟ όσα δεν φαίνονται αλλού στην κάρτα
-// και αλλάζουν την ενέργεια του αστυνομικού.
-// Χωρίς γενικές υπενθυμίσεις διαδικασίας σε κάθε κάρτα.
+// layout.js — Διάταξη πεδίου (v12, FINAL)
+// Μπάρα: Όχημα · ΟΤΑ · SOS + διεύθυνση ΟΛΟΚΛΗΡΗ.
+// Τα εργαλεία (Ταχύτητα/Αλκοόλ, Υποτροπή, Άδεια Κυκλοφορίας)
+// βρίσκονται πλέον ΜΟΝΟ στο sheet «Εργαλεία».
+// ΠΡΟΣΟΧΗ collapsible: μόνο όσα δεν φαίνονται αλλού στην κάρτα.
 // ΣΕΣΟ κατά ΚΥΑ 21504/2601/2007 (114§3).
 // ============================================================
 
@@ -197,7 +197,6 @@
         return pub.some(function (l) { return hay.indexOf(nz(l)) >= 0; }) ? 'dou' : 'ota';
     }
 
-    // Μόνο όσα ΔΕΝ φαίνονται αλλού στην κάρτα και αλλάζουν ενέργεια.
     function attentionItems(v) {
         const out = [];
         if (!legal) return out;
@@ -227,7 +226,6 @@
                 out.push({ tone: R.taxiExempt.tone, title: R.taxiExempt.title, text: R.taxiExempt.text });
             }
         }
-        // Μόνο σε στάθμευση με αφαίρεση άδειας — όχι σε κάθε κάρτα στάθμευσης
         if (R.parkingRepeat && v.category === R.parkingRepeat.category && s.licenseDays > 0) {
             out.push({ tone: R.parkingRepeat.tone, title: R.parkingRepeat.title, text: R.parkingRepeat.text });
         }
@@ -341,7 +339,6 @@
         plus: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg>',
         check: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 12.5l5.5 5.5L20 6.5"/></svg>',
         sos: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3l9.5 17H2.5z"/><path d="M12 9.5v4.5"/><circle cx="12" cy="17" r=".9" fill="currentColor"/></svg>',
-        gauge: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 18a8 8 0 1 1 16 0"/><path d="M12 18l4.5-6"/><circle cx="12" cy="18" r="1.4" fill="currentColor"/></svg>',
         repeat: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round"><path d="M2 5v6h6"/><path d="M4.2 15a8.5 8.5 0 1 0 2-8.9L2 11"/></svg>',
         close: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"/></svg>',
         sun: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><circle cx="12" cy="12" r="4.2"/><path d="M12 2v2.5M12 19.5V22M2 12h2.5M19.5 12H22M4.9 4.9l1.8 1.8M17.3 17.3l1.8 1.8M19.1 4.9l-1.8 1.8M6.7 17.3l-1.8 1.8"/></svg>',
@@ -394,14 +391,6 @@
             '.kl-addr.gps{align-items:center;justify-content:center;margin-top:7px;padding:0 12px;min-height:44px;border-radius:12px;border:1.5px solid rgba(47,128,237,.7);background:linear-gradient(135deg,var(--kl-blue),#123F7A);color:#fff;font-size:14px;font-weight:800}',
             '.kl-addr.gps svg{width:18px;height:18px;margin-top:0;color:#fff}',
             '.kl-addr.gps .tx{flex:0 1 auto;text-align:center;white-space:nowrap}',
-            '.kl-quick{display:flex;gap:6px;margin-top:7px}',
-            '.kl-qa{flex:1 1 0;min-width:0;display:flex;align-items:center;justify-content:center;gap:7px;height:50px;border-radius:13px;border:0;font:inherit;font-size:12.5px;font-weight:800;cursor:pointer;touch-action:manipulation;padding:0 6px}',
-            '.kl-qa svg{width:19px;height:19px;flex:0 0 auto}',
-            '.kl-qa:active{transform:scale(.97)}',
-            '.kl-qa.speed{background:linear-gradient(135deg,var(--kl-gold),var(--kl-goldd));color:var(--kl-navy)}',
-            '.kl-qa.recid{background:linear-gradient(135deg,#2C4E7E,#16305A);color:#EAF0F8;border:1.5px solid rgba(217,179,108,.45)}',
-            '.kl-qa.veh{background:linear-gradient(135deg,#1E5AA8,#123F7A);color:#fff}',
-            '.kl-qa .lb{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}',
 
             '.kl-pop{position:absolute;z-index:10040;background:var(--bg2,#fff);border:1.5px solid var(--kl-gold);border-radius:15px;box-shadow:0 16px 44px rgba(11,31,58,.4);display:none;overflow:hidden;width:min(330px,calc(100vw - 20px))}',
             '.kl-pop.on{display:block}',
@@ -570,7 +559,7 @@
             '#klIab .cp{background:#fff;color:#991B1B}',
             '#klIab .ds{background:rgba(255,255,255,.16);color:#fff;border:1.5px solid rgba(255,255,255,.35)}',
 
-            '@media(max-width:380px){.kl-chip{font-size:12px;padding:0 8px}.kl-chip.sos{width:50px}.kl-addr{font-size:12px}.kl-qa{font-size:11.5px;height:48px}.kl-fine{font-size:calc(24px * var(--kl-scale))}.kl-bar{margin:8px 8px 0}.kl-ib{width:46px;height:46px}}'
+            '@media(max-width:380px){.kl-chip{font-size:12px;padding:0 8px}.kl-chip.sos{width:50px}.kl-addr{font-size:12px}.kl-fine{font-size:calc(24px * var(--kl-scale))}.kl-bar{margin:8px 8px 0}.kl-ib{width:46px;height:46px}}'
         ].join('\n');
         document.head.appendChild(s);
     }
@@ -603,7 +592,7 @@
     }
 
     // ------------------------------------------------------------
-    // BAR
+    // BAR — μόνο κατάσταση, χωρίς εργαλεία
     // ------------------------------------------------------------
     function buildBar() {
         if (document.getElementById('klBar')) return;
@@ -618,12 +607,7 @@
             '<button type="button" class="kl-chip ota" data-pop="ota" aria-label="Δήμος και κωδικός ΟΤΑ"></button>' +
             '<button type="button" class="kl-chip sos" data-sos aria-label="Έκτακτη ανάγκη">' + I.sos + '</button>' +
             '</div>' +
-            '<button type="button" class="kl-addr" data-pop="addr" aria-label="Σημείο ελέγχου"></button>' +
-            '<div class="kl-quick">' +
-            '<button type="button" class="kl-qa speed" data-qa="calc">' + I.gauge + '<span class="lb">Ταχύτητα/Αλκοόλ</span></button>' +
-            '<button type="button" class="kl-qa recid" data-qa="recid">' + I.repeat + '<span class="lb">Υποτροπή</span></button>' +
-            '<button type="button" class="kl-qa veh" data-qa="vehicle">' + I.card + '<span class="lb">Άδεια Κυκλ.</span></button>' +
-            '</div>';
+            '<button type="button" class="kl-addr" data-pop="addr" aria-label="Σημείο ελέγχου"></button>';
         anchor.parentNode.insertBefore(bar, anchor);
 
         const pop = document.createElement('div');
@@ -655,15 +639,7 @@
             const t = e.target;
             const c = t.closest ? t.closest('[data-pop]') : null;
             if (c) { e.stopPropagation(); showPop(c.getAttribute('data-pop'), c); return; }
-            if (t.closest && t.closest('[data-sos]')) { openSos(); return; }
-            const qa = t.closest ? t.closest('[data-qa]') : null;
-            if (qa) {
-                const k = qa.getAttribute('data-qa');
-                if (k === 'calc' && typeof window.openSanctionCalc === 'function') window.openSanctionCalc();
-                else if (k === 'recid') openRecidive();
-                else if (k === 'vehicle' && typeof window.openVehicleCheck === 'function') window.openVehicleCheck();
-                else toast('Το εργαλείο δεν είναι διαθέσιμο.');
-            }
+            if (t.closest && t.closest('[data-sos]')) { openSos(); }
         });
 
         sos.addEventListener('click', function (e) {
