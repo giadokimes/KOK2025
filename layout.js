@@ -1,10 +1,11 @@
 // ============================================================
-// layout.js — Διάταξη πεδίου (v13, FINAL)
-// Αρχική: ΜΟΝΟ κατάσταση (όχημα, ΟΤΑ, SOS, σημείο) + φίλτρα
-// + ταξινόμηση + κάρτες. Καμία ρύθμιση εμφάνισης στην αρχική.
-// Θέμα / μέγεθος γραμμάτων / απόδοση → «Ρυθμίσεις» (tools-ui.js)
-// μέσω των klGetView / klSetTheme / klSetScale / klSetFast.
-// ΠΡΟΣΟΧΗ collapsible: μόνο όσα δεν φαίνονται αλλού στην κάρτα.
+// layout.js — Διάταξη πεδίου (v14, FINAL)
+// Αρχική: κατάσταση (όχημα, ΟΤΑ, SOS, σημείο) + φίλτρα +
+// ταξινόμηση + κάρτες. Η πάνω μπάρα αναζήτησης αποκρύπτεται·
+// η αναζήτηση ζει στο εικονίδιο της κάτω μπάρας (tools-ui.js).
+// Το #searchInput παραμένει στο DOM (κρυφό) ώστε το φίλτρο
+// της λίστας να συνεχίζει να δουλεύει μέσω klApplySearch.
+// Θέμα / μέγεθος / απόδοση → «Ρυθμίσεις».
 // ΣΕΣΟ κατά ΚΥΑ 21504/2601/2007 (114§3).
 // ============================================================
 
@@ -148,6 +149,56 @@
         return map;
     }
     function byId(id) { return catalog().find(function (v) { return v.id === id; }) || null; }
+
+    // ------------------------------------------------------------
+    // ΑΠΟΚΡΥΨΗ ΠΑΝΩ ΜΠΑΡΑΣ ΑΝΑΖΗΤΗΣΗΣ
+    // Το input μένει ζωντανό για να φιλτράρει τη λίστα.
+    // ------------------------------------------------------------
+    function hideTopSearch() {
+        const si = document.getElementById('searchInput') ||
+                   document.querySelector('input[type="search"]') ||
+                   document.querySelector('.search-input');
+        if (!si) return;
+        let box = si.closest('.search-wrapper, .search-container, .search-box, .search-bar, .search-area, .search-row');
+        if (!box) {
+            box = si.parentElement;
+            let hops = 0;
+            while (box && hops < 3) {
+                const cls = String(box.className || '');
+                if (/search/i.test(cls)) break;
+                if (box.tagName === 'HEADER' || box.tagName === 'BODY' || box.id === 'app') { box = null; break; }
+                box = box.parentElement; hops++;
+            }
+        }
+        if (box && box.tagName !== 'BODY' && box.tagName !== 'HEADER' && !box.classList.contains('kl-search-hidden')) {
+            box.classList.add('kl-search-hidden');
+        }
+        si.setAttribute('tabindex', '-1');
+        si.setAttribute('aria-hidden', 'true');
+    }
+
+    // Εφαρμογή αναζήτησης στη κύρια λίστα (καλείται από το sheet)
+    function applySearch(q) {
+        const si = document.getElementById('searchInput') ||
+                   document.querySelector('input[type="search"]') ||
+                   document.querySelector('.search-input');
+        const text = String(q == null ? '' : q);
+        if (si) {
+            si.value = text;
+            try { si.dispatchEvent(new Event('input', { bubbles: true })); } catch (e) {}
+            try { si.dispatchEvent(new Event('change', { bubbles: true })); } catch (e) {}
+        }
+        if (!text && typeof window.clearSearch === 'function') { try { window.clearSearch(); } catch (e) {} }
+        if (typeof window.render === 'function') { try { window.render(); } catch (e) {} }
+        try { window.dispatchEvent(new CustomEvent('klsearchchange', { detail: { q: text } })); } catch (e) {}
+        return text;
+    }
+    function currentQuery() {
+        const si = document.getElementById('searchInput') ||
+                   document.querySelector('input[type="search"]') ||
+                   document.querySelector('.search-input');
+        return si ? String(si.value || '') : '';
+    }
 
     // ------------------------------------------------------------
     // ΝΟΜΙΚΟ ΣΤΡΩΜΑ
@@ -371,8 +422,14 @@
             'body.kl-on .ota-section{padding:0!important;margin:0!important}',
             'body.kl-on .violation-card .card-top{display:none!important}',
             'body.kl-on .violation-card .card-expand-toggle{display:none!important}',
-            /* Ρυθμίσεις εμφάνισης δεν εμφανίζονται στην αρχική */
             'body.kl-on #klThemeBtn,body.kl-on #klFastBtn,body.kl-on .kl-vt{display:none!important}',
+
+            /* Η πάνω μπάρα αναζήτησης φεύγει — τη αναλαμβάνει η κάτω μπάρα */
+            'body.kl-on .kl-search-hidden{display:none!important}',
+            'body.kl-on .search-wrapper,body.kl-on .search-container,body.kl-on .search-box,body.kl-on .search-bar,body.kl-on .search-area{display:none!important}',
+            'body.kl-on .auto-suggest,body.kl-on .suggest-keywords,body.kl-on .alpha-btn{display:none!important}',
+            'body.kl-on .header{padding-bottom:10px!important}',
+            'body.kl-on .active-keyword-indicator{margin:4px 12px 0!important;padding:6px 10px!important;font-size:11.5px!important;border-radius:10px!important}',
 
             '.kl-bar{margin:8px 12px 0;padding:8px;background:linear-gradient(118deg,var(--kl-navy) 0%,var(--kl-navy2) 58%,#2A2145 100%);border:1px solid rgba(217,179,108,.42);border-radius:15px;box-shadow:0 4px 16px rgba(11,31,58,.24);max-width:776px}',
             '@media(min-width:800px){.kl-bar{margin-left:auto;margin-right:auto}}',
@@ -526,6 +583,9 @@
             '.kl-fulldesc{display:none;font-size:calc(12.5px * var(--kl-scale));line-height:1.6;color:var(--text2,#42536B);background:var(--surface2,rgba(0,0,0,.04));border-left:3px solid var(--kl-gold);border-radius:0 10px 10px 0;padding:10px 12px;margin-top:9px}',
             '.kl-fulldesc.open{display:block;animation:fadeSlideDown .2s ease}',
 
+            '.violation-card.kl-hit{animation:klHit 1.5s ease}',
+            '@keyframes klHit{0%{box-shadow:0 0 0 0 rgba(217,179,108,.9)}35%{box-shadow:0 0 0 6px rgba(217,179,108,.55)}100%{box-shadow:0 0 0 0 rgba(217,179,108,0)}}',
+
             '.kl-tot{flex:1 1 100%;display:flex;flex-wrap:wrap;align-items:center;gap:10px;padding:2px 0 6px;min-width:0}',
             '.kl-tot .amt{font-size:22px;font-weight:900;color:var(--kl-red);line-height:1;font-variant-numeric:tabular-nums;white-space:nowrap}',
             '.kl-tot .amt.dou{color:#5B21B6}',
@@ -564,7 +624,7 @@
     }
 
     // ------------------------------------------------------------
-    // ΘΕΜΑ / ΚΛΙΜΑΚΑ / ΑΠΟΔΟΣΗ — ελεγχόμενα από τις Ρυθμίσεις
+    // ΘΕΜΑ / ΚΛΙΜΑΚΑ / ΑΠΟΔΟΣΗ
     // ------------------------------------------------------------
     function applyTheme() {
         const b = document.body;
@@ -589,9 +649,7 @@
             localStorage.setItem(SORT_KEY, st.sort);
         } catch (e) {}
     }
-    function notifyView() {
-        try { window.dispatchEvent(new CustomEvent('klviewchange', { detail: getView() })); } catch (e) {}
-    }
+    function notifyView() { try { window.dispatchEvent(new CustomEvent('klviewchange', { detail: getView() })); } catch (e) {} }
     function rerender() { if (typeof window.render === 'function') { try { window.render(); } catch (e) {} } }
 
     function getView() {
@@ -610,10 +668,7 @@
         st.scale = v; applyScale(); savePrefs(); notifyView();
         return getView();
     }
-    function setFast(on) {
-        st.fast = !!on; applyFast(); savePrefs(); notifyView();
-        return getView();
-    }
+    function setFast(on) { st.fast = !!on; applyFast(); savePrefs(); notifyView(); return getView(); }
     function resetView() {
         st.theme = 'auto'; st.scale = 1; st.fast = false;
         applyTheme(); applyScale(); applyFast(); savePrefs(); rerender(); notifyView();
@@ -838,7 +893,7 @@
     }
 
     // ------------------------------------------------------------
-    // ΤΑΞΙΝΟΜΗΣΗ — μόνη ρύθμιση που μένει στην αρχική
+    // ΤΑΞΙΝΟΜΗΣΗ
     // ------------------------------------------------------------
     function buildSort() {
         const sel = document.getElementById('sortSelect');
@@ -858,8 +913,6 @@
             });
         }
         if (st.sort === 'frequent') { try { currentSort = 'frequent'; } catch (e) {} }
-
-        // Αφαίρεση τυχόν κουμπιών εμφάνισης από προηγούμενες εκδόσεις
         ['klThemeBtn', 'klFastBtn'].forEach(function (id) {
             const el = document.getElementById(id);
             if (el && el.parentNode) el.parentNode.removeChild(el);
@@ -985,7 +1038,7 @@
         const signs = (typeof window.safeRenderSignIcons === 'function') ? window.safeRenderSignIcons(v.name, v.id) : '';
         const hasDesc = !!v.fullDescription;
 
-        return '<div class="violation-card' + (isSel ? ' selected' : '') + (v.criminal ? ' kl-crim' : '') + '">' +
+        return '<div class="violation-card' + (isSel ? ' selected' : '') + (v.criminal ? ' kl-crim' : '') + '" data-vid="' + v.id + '">' +
             '<input type="checkbox" class="select-check kl-hidden-check" data-id="' + v.id + '"' + (isSel ? ' checked' : '') + ' tabindex="-1" aria-hidden="true">' +
             '<div class="kl-c">' +
             '<div class="kl-r1"><div class="kl-hd">' +
@@ -1099,7 +1152,7 @@
             const orig = window.render;
             const w = function () {
                 const r = orig.apply(this, arguments);
-                try { paintBar(); paintFooter(); } catch (e) {}
+                try { hideTopSearch(); paintBar(); paintFooter(); } catch (e) {}
                 return r;
             };
             w.__kl = true; window.render = w;
@@ -1112,12 +1165,13 @@
         styles();
         document.body.classList.add('kl-on');
         applyTheme(); applyScale(); applyFast();
+        hideTopSearch();
         buildBar(); buildIab(); hook();
         try { if (st.sort === 'frequent' && typeof currentSort !== 'undefined') currentSort = 'frequent'; } catch (e) {}
         paintBar(); paintFooter();
         rerender();
 
-        loadLegal().then(function () { rerender(); paintFooter(); });
+        loadLegal().then(function () { rerender(); paintFooter(); hideTopSearch(); });
 
         try {
             const mq = window.matchMedia('(prefers-color-scheme: dark)');
@@ -1130,7 +1184,7 @@
         document.addEventListener('click', function () {
             if (queued) return;
             queued = true;
-            setTimeout(function () { queued = false; hook(); paintBar(); paintFooter(); }, 90);
+            setTimeout(function () { queued = false; hook(); hideTopSearch(); paintBar(); paintFooter(); }, 90);
         });
         window.addEventListener('focus', function () { paintBar(); paintFooter(); });
         setInterval(function () { paintBar(); }, 5000);
@@ -1146,8 +1200,11 @@
     window.klOpenVehicle = function () { if (els && els.veh) showPop('veh', els.veh); };
     window.klOpenOta = function () { if (els && els.ota) showPop('ota', els.ota); };
     window.klLegal = function () { return legal; };
+    window.klMetaFor = metaFor;
+    window.klBeneficiary = beneficiaryOf;
+    window.klApplySearch = applySearch;
+    window.klCurrentQuery = currentQuery;
 
-    // API Ρυθμίσεων — καταναλώνεται από το tools-ui.js
     window.klGetView = getView;
     window.klSetTheme = setTheme;
     window.klSetScale = setScale;
