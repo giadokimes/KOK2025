@@ -1,16 +1,17 @@
 // ============================================================
-// layout.js — Διάταξη πεδίου (v14, FINAL)
-// Αρχική: κατάσταση (όχημα, ΟΤΑ, SOS, σημείο) + φίλτρα +
-// ταξινόμηση + κάρτες. Η πάνω μπάρα αναζήτησης αποκρύπτεται·
-// η αναζήτηση ζει στο εικονίδιο της κάτω μπάρας (tools-ui.js).
-// Το #searchInput παραμένει στο DOM (κρυφό) ώστε το φίλτρο
-// της λίστας να συνεχίζει να δουλεύει μέσω klApplySearch.
-// Θέμα / μέγεθος / απόδοση → «Ρυθμίσεις».
+// layout.js — Διάταξη πεδίου (v15, FINAL)
+// ΟΛΟΚΛΗΡΗ η πάνω μπάρα φεύγει (μαζί με το logo).
+// Διακριτικό branding + copyright στο τέλος της λίστας.
+// Αρχική: κατάσταση + φίλτρα + ταξινόμηση + κάρτες.
+// Αναζήτηση στην κάτω μπάρα · Εργαλεία & Ρυθμίσεις σε sheets.
 // ΣΕΣΟ κατά ΚΥΑ 21504/2601/2007 (114§3).
 // ============================================================
 
 (function () {
     'use strict';
+
+    const AUTHOR = 'Σιάκος Φιλάρετος';
+    const APPNAME = 'ΚΟΚ Τσέπης';
 
     const VEH = {
         car:   { short: 'ΙΧ',      full: 'Επιβατικό Ι.Χ.' },
@@ -61,6 +62,7 @@
     let els = null, built = false, geoWatch = null;
     let linkCache = null, linkStamp = '';
     let legal = null, legalApplied = false;
+    let installEvt = null;
     const openAtt = {};
 
     try {
@@ -69,6 +71,11 @@
         st.fast = localStorage.getItem(FAST_KEY) === '1';
         const so = localStorage.getItem(SORT_KEY); if (so) st.sort = so;
     } catch (e) {}
+
+    window.addEventListener('beforeinstallprompt', function (e) {
+        e.preventDefault(); installEvt = e; paintBrand();
+    });
+    window.addEventListener('appinstalled', function () { installEvt = null; paintBrand(); });
 
     // ------------------------------------------------------------
     // ΒΟΗΘΗΤΙΚΑ
@@ -104,9 +111,7 @@
         try { if (typeof otaList !== 'undefined' && Array.isArray(otaList)) return otaList; } catch (e) {}
         return [];
     }
-    function currentAddress() {
-        try { return (localStorage.getItem('kok_last_address') || '').trim(); } catch (e) { return ''; }
-    }
+    function currentAddress() { try { return (localStorage.getItem('kok_last_address') || '').trim(); } catch (e) { return ''; } }
     function catalog() {
         try { if (typeof data !== 'undefined' && Array.isArray(data)) return data; } catch (e) {}
         return [];
@@ -149,35 +154,45 @@
         return map;
     }
     function byId(id) { return catalog().find(function (v) { return v.id === id; }) || null; }
+    function dataVersion() {
+        try { if (typeof DATA_VERSION !== 'undefined') return String(DATA_VERSION); } catch (e) {}
+        try { if (typeof window.DATA_VERSION !== 'undefined') return String(window.DATA_VERSION); } catch (e) {}
+        return '';
+    }
+    function standalone() {
+        try { return window.matchMedia('(display-mode: standalone)').matches || window.navigator.standalone === true; } catch (e) { return false; }
+    }
 
     // ------------------------------------------------------------
-    // ΑΠΟΚΡΥΨΗ ΠΑΝΩ ΜΠΑΡΑΣ ΑΝΑΖΗΤΗΣΗΣ
-    // Το input μένει ζωντανό για να φιλτράρει τη λίστα.
+    // ΑΠΟΚΡΥΨΗ ΟΛΟΚΛΗΡΗΣ ΠΑΝΩ ΜΠΑΡΑΣ
     // ------------------------------------------------------------
-    function hideTopSearch() {
+    function hideHeader() {
+        document.body.classList.add('kl-nohead');
+        ['.header', '#header', 'header.header', 'body > header', '.app-header', '.top-bar'].forEach(function (sel) {
+            document.querySelectorAll(sel).forEach(function (el) {
+                if (el && !el.classList.contains('kl-gone')) el.classList.add('kl-gone');
+            });
+        });
         const si = document.getElementById('searchInput') ||
                    document.querySelector('input[type="search"]') ||
                    document.querySelector('.search-input');
-        if (!si) return;
-        let box = si.closest('.search-wrapper, .search-container, .search-box, .search-bar, .search-area, .search-row');
-        if (!box) {
-            box = si.parentElement;
-            let hops = 0;
-            while (box && hops < 3) {
-                const cls = String(box.className || '');
-                if (/search/i.test(cls)) break;
-                if (box.tagName === 'HEADER' || box.tagName === 'BODY' || box.id === 'app') { box = null; break; }
-                box = box.parentElement; hops++;
+        if (si) {
+            let box = si.closest('.search-wrapper, .search-container, .search-box, .search-bar, .search-area, .search-row');
+            if (!box) {
+                box = si.parentElement;
+                let hops = 0;
+                while (box && hops < 3) {
+                    if (/search/i.test(String(box.className || ''))) break;
+                    if (box.tagName === 'HEADER' || box.tagName === 'BODY' || box.id === 'app') { box = null; break; }
+                    box = box.parentElement; hops++;
+                }
             }
+            if (box && box.tagName !== 'BODY' && box.tagName !== 'HEADER') box.classList.add('kl-search-hidden');
+            si.setAttribute('tabindex', '-1');
+            si.setAttribute('aria-hidden', 'true');
         }
-        if (box && box.tagName !== 'BODY' && box.tagName !== 'HEADER' && !box.classList.contains('kl-search-hidden')) {
-            box.classList.add('kl-search-hidden');
-        }
-        si.setAttribute('tabindex', '-1');
-        si.setAttribute('aria-hidden', 'true');
     }
 
-    // Εφαρμογή αναζήτησης στη κύρια λίστα (καλείται από το sheet)
     function applySearch(q) {
         const si = document.getElementById('searchInput') ||
                    document.querySelector('input[type="search"]') ||
@@ -216,7 +231,6 @@
         const rows = catalog();
         if (!rows.length) return;
         legalApplied = true;
-
         (legal.hide || []).forEach(function (id) {
             const i = rows.findIndex(function (v) { return v.id === id; });
             if (i >= 0) rows.splice(i, 1);
@@ -235,20 +249,14 @@
     }
 
     function metaFor(v) { return (legal && legal.entries && legal.entries[v.id]) || {}; }
-
     function articleMatch(article, patterns) {
         const a = nz(article).replace(/\s*§\s*/g, '§');
-        return patterns.some(function (p) {
-            const q = nz(p).replace(/\s*§\s*/g, '§');
-            return a.indexOf(q) === 0;
-        });
+        return patterns.some(function (p) { return a.indexOf(nz(p).replace(/\s*§\s*/g, '§')) === 0; });
     }
-
     function beneficiaryOf(v) {
         if (!legal || !legal.beneficiary) return 'ota';
         const hay = nz(v.article) + ' ' + nz(v.name);
-        const pub = legal.beneficiary.publicLaws || [];
-        return pub.some(function (l) { return hay.indexOf(nz(l)) >= 0; }) ? 'dou' : 'ota';
+        return (legal.beneficiary.publicLaws || []).some(function (l) { return hay.indexOf(nz(l)) >= 0; }) ? 'dou' : 'ota';
     }
 
     function attentionItems(v) {
@@ -259,12 +267,9 @@
         const s = sanctionsOf(v);
         const art = String(v.article || '');
 
-        if (m.reduction) {
-            out.push({ tone: 'ok', title: 'Έκπτωση ' + fmt(m.reduction.amount) + ' εντός ' + m.reduction.days + ' ημερών', text: m.reduction.text });
-        }
+        if (m.reduction) out.push({ tone: 'ok', title: 'Έκπτωση ' + fmt(m.reduction.amount) + ' εντός ' + m.reduction.days + ' ημερών', text: m.reduction.text });
         if (m.noReduction) out.push({ tone: 'warn', title: 'Δεν ισχύει η έκπτωση των 45 €', text: m.noReduction });
         if (m.indefinite) out.push({ tone: 'danger', title: 'Αφαίρεση χωρίς ορισμένη διάρκεια', text: m.indefinite });
-
         if (R.extension && articleMatch(art, R.extension.articles) &&
             (s.documentDays > 0 || s.immobilizationDays > 0 || /90§|85§|19§2|36§6/.test(art))) {
             out.push({ tone: R.extension.tone, title: R.extension.title, text: R.extension.text });
@@ -275,8 +280,7 @@
             out.push({ tone: R.returnPaymentE4.tone, title: R.returnPaymentE4.title, text: R.returnPaymentE4.text });
         }
         if (R.taxiExempt && articleMatch(art, R.taxiExempt.articles)) {
-            const signs = R.taxiExempt.signs || [];
-            if (signs.some(function (sg) { return String(v.name).indexOf(sg) >= 0; })) {
+            if ((R.taxiExempt.signs || []).some(function (sg) { return String(v.name).indexOf(sg) >= 0; })) {
                 out.push({ tone: R.taxiExempt.tone, title: R.taxiExempt.title, text: R.taxiExempt.text });
             }
         }
@@ -293,20 +297,15 @@
         }
         if (m.exclusive && m.exclusive.length) {
             const names = m.exclusive.map(function (id) { const p = byId(id); return p ? p.name : '#' + id; }).join(' · ');
-            out.push({ tone: 'danger', title: 'Μην επιλέξεις και τις δύο',
-                text: (m.exclusiveNote || '') + ' Εναλλακτικές: ' + names + '.' });
+            out.push({ tone: 'danger', title: 'Μην επιλέξεις και τις δύο', text: (m.exclusiveNote || '') + ' Εναλλακτικές: ' + names + '.' });
         }
         if (m.sibling) {
             const p = byId(m.sibling);
             out.push({ tone: 'warn', title: 'Υπάρχει ελαφρύτερη περίπτωση',
                 text: (m.siblingNote || '') + (p ? ' → ' + p.name + ' (' + p.article + ')' : '') });
         }
-        if (m.pair && R.ownerDriver) {
-            out.push({ tone: R.ownerDriver.tone, title: R.ownerDriver.title, text: R.ownerDriver.text });
-        }
-        if (v.criminal) {
-            out.push({ tone: 'danger', title: 'Απαιτείται δικογραφία', text: 'Πέραν της διοικητικής βεβαίωσης σχηματίζεται δικογραφία.' });
-        }
+        if (m.pair && R.ownerDriver) out.push({ tone: R.ownerDriver.tone, title: R.ownerDriver.title, text: R.ownerDriver.text });
+        if (v.criminal) out.push({ tone: 'danger', title: 'Απαιτείται δικογραφία', text: 'Πέραν της διοικητικής βεβαίωσης σχηματίζεται δικογραφία.' });
         if (m.note) out.push({ tone: 'info', title: 'Σημείωση', text: m.note });
 
         const seen = {};
@@ -400,7 +399,9 @@
         warn: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3l9.5 17H2.5z"/><path d="M12 9.5v4.5"/><circle cx="12" cy="17" r=".9" fill="currentColor"/></svg>',
         pencil: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 20h9"/><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4z"/></svg>',
         cash: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><rect x="2.5" y="6" width="19" height="12" rx="2"/><circle cx="12" cy="12" r="2.6"/><path d="M6 10v4M18 10v4"/></svg>',
-        clock: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3.5 2"/></svg>'
+        clock: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3.5 2"/></svg>',
+        down: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v12"/><path d="M7 11l5 5 5-5"/><path d="M4 20h16"/></svg>',
+        mark: '<svg viewBox="0 0 32 32" aria-hidden="true"><defs><linearGradient id="klMk" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#F0D9A8"/><stop offset="1" stop-color="#C79A4E"/></linearGradient></defs><path d="M16 2.2l11.9 6.9v13.8L16 29.8 4.1 22.9V9.1z" fill="url(#klMk)" stroke="#8A6D33" stroke-width="1.4"/><path d="M16 8.4l6.6 3.8v7.6L16 23.6l-6.6-3.8v-7.6z" fill="none" stroke="#0B1F3A" stroke-width="1.6" opacity=".55"/><circle cx="16" cy="16" r="2.6" fill="#0B1F3A"/></svg>'
     };
 
     // ------------------------------------------------------------
@@ -413,6 +414,14 @@
         s.textContent = [
             ':root{--kl-navy:#0B1F3A;--kl-navy2:#12294A;--kl-navy3:#1B3A63;--kl-gold:#D9B36C;--kl-gold2:#F0D9A8;--kl-goldd:#A8762F;--kl-red:#DC2626;--kl-blue:#1E5AA8;--kl-amber:#D97706;--kl-green:#16A34A;--kl-scale:1}',
 
+            /* ΟΛΟΚΛΗΡΗ η πάνω μπάρα φεύγει */
+            'body.kl-on .header,body.kl-on #header,body.kl-on header.header,body.kl-on .app-header,body.kl-on .top-bar,body.kl-on .kl-gone{display:none!important}',
+            'body.kl-nohead{padding-top:0!important;margin-top:0!important}',
+            'body.kl-nohead main,body.kl-nohead #app,body.kl-nohead .container,body.kl-nohead .app-body,body.kl-nohead .content{padding-top:0!important;margin-top:0!important}',
+            'body.kl-on .kl-search-hidden{display:none!important}',
+            'body.kl-on .search-wrapper,body.kl-on .search-container,body.kl-on .search-box,body.kl-on .search-bar,body.kl-on .search-area{display:none!important}',
+            'body.kl-on .auto-suggest,body.kl-on .suggest-keywords,body.kl-on .alpha-btn{display:none!important}',
+
             'body.kl-on .emergency-bar{display:none!important}',
             'body.kl-on #lpWrap{display:none!important}',
             'body.kl-on #kokVehicleBar{display:none!important}',
@@ -423,15 +432,9 @@
             'body.kl-on .violation-card .card-top{display:none!important}',
             'body.kl-on .violation-card .card-expand-toggle{display:none!important}',
             'body.kl-on #klThemeBtn,body.kl-on #klFastBtn,body.kl-on .kl-vt{display:none!important}',
+            'body.kl-on .active-keyword-indicator{margin:6px 12px 0!important;padding:6px 10px!important;font-size:11.5px!important;border-radius:10px!important}',
 
-            /* Η πάνω μπάρα αναζήτησης φεύγει — τη αναλαμβάνει η κάτω μπάρα */
-            'body.kl-on .kl-search-hidden{display:none!important}',
-            'body.kl-on .search-wrapper,body.kl-on .search-container,body.kl-on .search-box,body.kl-on .search-bar,body.kl-on .search-area{display:none!important}',
-            'body.kl-on .auto-suggest,body.kl-on .suggest-keywords,body.kl-on .alpha-btn{display:none!important}',
-            'body.kl-on .header{padding-bottom:10px!important}',
-            'body.kl-on .active-keyword-indicator{margin:4px 12px 0!important;padding:6px 10px!important;font-size:11.5px!important;border-radius:10px!important}',
-
-            '.kl-bar{margin:8px 12px 0;padding:8px;background:linear-gradient(118deg,var(--kl-navy) 0%,var(--kl-navy2) 58%,#2A2145 100%);border:1px solid rgba(217,179,108,.42);border-radius:15px;box-shadow:0 4px 16px rgba(11,31,58,.24);max-width:776px}',
+            '.kl-bar{margin:calc(8px + env(safe-area-inset-top)) 12px 0;padding:8px;background:linear-gradient(118deg,var(--kl-navy) 0%,var(--kl-navy2) 58%,#2A2145 100%);border:1px solid rgba(217,179,108,.42);border-radius:15px;box-shadow:0 4px 16px rgba(11,31,58,.24);max-width:776px}',
             '@media(min-width:800px){.kl-bar{margin-left:auto;margin-right:auto}}',
             '.kl-row{display:flex;align-items:center;gap:6px;min-width:0}',
             '.kl-chip{display:inline-flex;align-items:center;justify-content:center;gap:6px;height:46px;padding:0 10px;border-radius:12px;border:1.5px solid rgba(255,255,255,.18);background:rgba(255,255,255,.08);color:#DCE7F5;font:inherit;font-size:13px;font-weight:800;cursor:pointer;white-space:nowrap;min-width:0;touch-action:manipulation;transition:transform .12s}',
@@ -496,7 +499,7 @@
             'body.kl-on .filters::-webkit-scrollbar-track{background:rgba(0,0,0,.05);border-radius:6px}',
             'body.kl-on .filters::-webkit-scrollbar-thumb{background:linear-gradient(90deg,var(--kl-gold),var(--kl-goldd));border-radius:6px}',
             'body.kl-on .filters button{height:44px!important;min-height:44px!important;flex:0 0 auto!important}',
-            'body.kl-on .filters-wrapper{padding-bottom:6px!important}',
+            'body.kl-on .filters-wrapper{padding-top:6px!important;padding-bottom:6px!important}',
             'body.kl-on .sort-wrapper{flex-wrap:nowrap!important;align-items:center;overflow-x:auto;overflow-y:hidden;gap:9px!important;padding-bottom:8px!important;scrollbar-width:thin;scrollbar-color:var(--kl-gold) rgba(0,0,0,.06)}',
             'body.kl-on .sort-wrapper::-webkit-scrollbar{height:7px}',
             'body.kl-on .sort-wrapper::-webkit-scrollbar-track{background:rgba(0,0,0,.05);border-radius:6px}',
@@ -586,6 +589,21 @@
             '.violation-card.kl-hit{animation:klHit 1.5s ease}',
             '@keyframes klHit{0%{box-shadow:0 0 0 0 rgba(217,179,108,.9)}35%{box-shadow:0 0 0 6px rgba(217,179,108,.55)}100%{box-shadow:0 0 0 0 rgba(217,179,108,0)}}',
 
+            /* ΔΙΑΚΡΙΤΙΚΟ BRANDING + COPYRIGHT στο τέλος της λίστας */
+            '#klBrand{max-width:776px;margin:22px auto 26px;padding:16px 18px 14px;display:flex;align-items:center;gap:12px;border-top:1px solid var(--border,rgba(0,0,0,.09));opacity:.92}',
+            '#klBrand .mk{flex:0 0 auto;width:34px;height:34px;opacity:.85}',
+            '#klBrand .mk svg{width:34px;height:34px;display:block}',
+            '#klBrand .tx{flex:1;min-width:0}',
+            '#klBrand .nm{font-size:13px;font-weight:800;letter-spacing:.3px;color:var(--text2,#475569);line-height:1.25}',
+            '#klBrand .cr{display:block;margin-top:3px;font-size:11.5px;font-weight:700;color:var(--muted,#94A3B8);letter-spacing:.2px}',
+            '#klBrand .vr{display:block;margin-top:2px;font-size:10px;font-weight:700;letter-spacing:.5px;color:var(--muted,#94A3B8);opacity:.8}',
+            '#klBrand .inst{flex:0 0 auto;display:inline-flex;align-items:center;gap:6px;min-height:38px;padding:0 12px;border-radius:10px;border:1px solid var(--border,rgba(0,0,0,.12));background:var(--surface2,rgba(0,0,0,.04));color:var(--text2,#475569);font:inherit;font-size:11.5px;font-weight:800;cursor:pointer;white-space:nowrap}',
+            '#klBrand .inst svg{width:15px;height:15px}',
+            '#klBrand .inst:active{transform:scale(.97)}',
+            'body.dark #klBrand,body.kl-night #klBrand{border-top-color:rgba(217,179,108,.18)}',
+            'body.dark #klBrand .nm,body.kl-night #klBrand .nm{color:#C0A876}',
+            '@media(max-width:380px){#klBrand{padding:14px 14px 12px;gap:10px}#klBrand .mk,#klBrand .mk svg{width:30px;height:30px}#klBrand .nm{font-size:12px}#klBrand .cr{font-size:11px}}',
+
             '.kl-tot{flex:1 1 100%;display:flex;flex-wrap:wrap;align-items:center;gap:10px;padding:2px 0 6px;min-width:0}',
             '.kl-tot .amt{font-size:22px;font-weight:900;color:var(--kl-red);line-height:1;font-variant-numeric:tabular-nums;white-space:nowrap}',
             '.kl-tot .amt.dou{color:#5B21B6}',
@@ -596,12 +614,10 @@
             'body.kl-on #pfBadge{font-size:10.5px;padding:5px 9px}',
 
             'body.kl-sun{--bg:#FFFFFF;--bg2:#FFFFFF;--bg3:#F0F3F7;--surface:#FFFFFF;--surface2:rgba(0,0,0,.06);--border:rgba(0,0,0,.28);--text:#000000;--text2:#1A1A1A;--muted:#3A3A3A;--card-bg:#FFFFFF;--blur:0px}',
-            'body.kl-sun .header{background:#0B1F3A!important;backdrop-filter:none!important}',
             'body.kl-sun .violation-card{border-width:2px;box-shadow:none}',
             'body.kl-sun .kc{border-width:1.5px;font-weight:900}',
             'body.kl-sun .kl-att-b{border-width:2px}',
             'body.kl-night{--bg:#050D1A;--bg2:#0A1526;--bg3:#10203A;--surface:rgba(10,21,38,.9);--surface2:rgba(217,179,108,.08);--border:rgba(217,179,108,.18);--text:#E8D5A8;--text2:#C0A876;--muted:#8A7648;--card-bg:rgba(10,21,38,.92);--red:#E05252;--blue:#5A8FC7;--purple:#B79BE0;--green:#6FBF87;--orange:#D9A05B}',
-            'body.kl-night .header{background:linear-gradient(135deg,#0A1526,#050D1A)!important}',
             'body.kl-night .kl-bar{background:linear-gradient(118deg,#0A1526,#10203A)}',
             'body.kl-night .kl-art{background:linear-gradient(135deg,#C9A96A,#9A7B3F);color:#0A1526}',
             'body.kl-night .kl-fine{color:#E05252!important}',
@@ -609,7 +625,7 @@
             'body.kl-night .selection-footer,body.kl-night .bottom-nav{background:#0A1526}',
             'body.kl-fast *{animation:none!important;transition:none!important;backdrop-filter:none!important}',
 
-            '#klIab{display:none;margin:8px 12px 0;padding:12px 13px;background:linear-gradient(120deg,#7F1D1D,#991B1B);border:1.5px solid rgba(255,255,255,.28);border-radius:14px;color:#fff;max-width:776px}',
+            '#klIab{display:none;margin:calc(8px + env(safe-area-inset-top)) 12px 0;padding:12px 13px;background:linear-gradient(120deg,#7F1D1D,#991B1B);border:1.5px solid rgba(255,255,255,.28);border-radius:14px;color:#fff;max-width:776px}',
             '#klIab.on{display:block}',
             '#klIab b{display:block;font-size:13.5px;font-weight:800;margin-bottom:5px}',
             '#klIab p{margin:0 0 9px;font-size:12px;line-height:1.5;color:#FEE2E2}',
@@ -618,7 +634,7 @@
             '#klIab .cp{background:#fff;color:#991B1B}',
             '#klIab .ds{background:rgba(255,255,255,.16);color:#fff;border:1.5px solid rgba(255,255,255,.35)}',
 
-            '@media(max-width:380px){.kl-chip{font-size:12px;padding:0 8px}.kl-chip.sos{width:50px}.kl-addr{font-size:12px}.kl-fine{font-size:calc(24px * var(--kl-scale))}.kl-bar{margin:8px 8px 0}.kl-ib{width:46px;height:46px}}'
+            '@media(max-width:380px){.kl-chip{font-size:12px;padding:0 8px}.kl-chip.sos{width:50px}.kl-addr{font-size:12px}.kl-fine{font-size:calc(24px * var(--kl-scale))}.kl-bar{margin-left:8px;margin-right:8px}.kl-ib{width:46px;height:46px}}'
         ].join('\n');
         document.head.appendChild(s);
     }
@@ -652,27 +668,34 @@
     function notifyView() { try { window.dispatchEvent(new CustomEvent('klviewchange', { detail: getView() })); } catch (e) {} }
     function rerender() { if (typeof window.render === 'function') { try { window.render(); } catch (e) {} } }
 
-    function getView() {
-        return { theme: st.theme, scale: st.scale, fast: st.fast, sort: st.sort, themes: THEMES.slice(), scaleMin: SCALE_MIN, scaleMax: SCALE_MAX };
-    }
+    function getView() { return { theme: st.theme, scale: st.scale, fast: st.fast, sort: st.sort, themes: THEMES.slice(), scaleMin: SCALE_MIN, scaleMax: SCALE_MAX }; }
     function setTheme(id) {
         if (!THEMES.some(function (t) { return t.id === id; })) return getView();
-        st.theme = id; applyTheme(); savePrefs(); rerender(); notifyView();
-        return getView();
+        st.theme = id; applyTheme(); savePrefs(); rerender(); notifyView(); return getView();
     }
     function setScale(n) {
         let v = parseFloat(n);
         if (!isFinite(v)) return getView();
         if (v > 3) v = v / 100;
         v = Math.max(SCALE_MIN, Math.min(SCALE_MAX, Math.round(v * 100) / 100));
-        st.scale = v; applyScale(); savePrefs(); notifyView();
-        return getView();
+        st.scale = v; applyScale(); savePrefs(); notifyView(); return getView();
     }
     function setFast(on) { st.fast = !!on; applyFast(); savePrefs(); notifyView(); return getView(); }
     function resetView() {
         st.theme = 'auto'; st.scale = 1; st.fast = false;
-        applyTheme(); applyScale(); applyFast(); savePrefs(); rerender(); notifyView();
-        return getView();
+        applyTheme(); applyScale(); applyFast(); savePrefs(); rerender(); notifyView(); return getView();
+    }
+
+    function canInstall() { return !!installEvt && !standalone(); }
+    function doInstall() {
+        if (!installEvt) { toast('Η εγκατάσταση γίνεται από το μενού του browser: «Προσθήκη στην αρχική οθόνη».'); return; }
+        try {
+            installEvt.prompt();
+            installEvt.userChoice.then(function () { installEvt = null; paintBrand(); }).catch(function () {});
+        } catch (e) { toast('Η εγκατάσταση γίνεται από το μενού του browser.'); }
+    }
+    function brandInfo() {
+        return { app: APPNAME, author: AUTHOR, version: dataVersion(), installed: standalone(), canInstall: canInstall() };
     }
 
     // ------------------------------------------------------------
@@ -723,7 +746,7 @@
             const t = e.target;
             const c = t.closest ? t.closest('[data-pop]') : null;
             if (c) { e.stopPropagation(); showPop(c.getAttribute('data-pop'), c); return; }
-            if (t.closest && t.closest('[data-sos]')) { openSos(); }
+            if (t.closest && t.closest('[data-sos]')) openSos();
         });
 
         sos.addEventListener('click', function (e) {
@@ -893,6 +916,49 @@
     }
 
     // ------------------------------------------------------------
+    // BRANDING — διακριτικά στο τέλος της λίστας
+    // ------------------------------------------------------------
+    function brandAnchor() {
+        const lm = document.getElementById('loadMore') || document.querySelector('.load-more');
+        if (lm && lm.parentNode) return { node: lm, where: 'after' };
+        const list = document.getElementById('list') || document.querySelector('.list');
+        if (list && list.parentNode) return { node: list, where: 'after' };
+        const main = document.querySelector('main') || document.getElementById('app');
+        if (main) return { node: main, where: 'append' };
+        return null;
+    }
+
+    function buildBrand() {
+        if (document.getElementById('klBrand')) return;
+        const a = brandAnchor();
+        if (!a) return;
+        const el = document.createElement('div');
+        el.id = 'klBrand';
+        el.innerHTML =
+            '<span class="mk">' + I.mark + '</span>' +
+            '<span class="tx"><span class="nm">' + esc(APPNAME) + '</span>' +
+            '<span class="cr">© ' + esc(AUTHOR) + '</span>' +
+            '<span class="vr" data-kl-ver></span></span>' +
+            '<button type="button" class="inst" data-kl-inst hidden>' + I.down + 'Εγκατάσταση</button>';
+        if (a.where === 'after') a.node.parentNode.insertBefore(el, a.node.nextSibling);
+        else a.node.appendChild(el);
+        el.addEventListener('click', function (e) {
+            if (e.target.closest && e.target.closest('[data-kl-inst]')) doInstall();
+        });
+        paintBrand();
+    }
+
+    function paintBrand() {
+        const el = document.getElementById('klBrand');
+        if (!el) return;
+        const v = dataVersion();
+        const vr = el.querySelector('[data-kl-ver]');
+        if (vr) vr.textContent = v ? 'Δεδομένα ' + v : '';
+        const inst = el.querySelector('[data-kl-inst]');
+        if (inst) inst.hidden = !canInstall();
+    }
+
+    // ------------------------------------------------------------
     // ΤΑΞΙΝΟΜΗΣΗ
     // ------------------------------------------------------------
     function buildSort() {
@@ -1017,21 +1083,17 @@
         const recBadge = rec
             ? '<button type="button" class="kl-rec" onclick="klOpenRecidive(\'' + rec.key + '\')">' + I.repeat +
               '<span>Έλεγχος υποτροπής</span>' + (rec.times.length ? '<span class="rt">' + rec.times.join(' · ') + '</span>' : '') +
-              '<span class="rc">' + I.chev + '</span></button>'
-            : '';
+              '<span class="rc">' + I.chev + '</span></button>' : '';
 
         let attHtml = '';
         if (items.length) {
             const critical = items.some(function (i) { return i.tone === 'danger'; });
             attHtml = '<div class="kl-att">' +
                 '<button type="button" class="kl-att-b' + (attOpen ? ' on' : '') + '" onclick="klToggleAtt(' + v.id + ')" aria-expanded="' + (attOpen ? 'true' : 'false') + '">' +
-                I.warn + '<span>ΠΡΟΣΟΧΗ</span>' +
-                '<span class="n">' + items.length + (critical ? ' · κρίσιμο' : '') + '</span>' +
+                I.warn + '<span>ΠΡΟΣΟΧΗ</span><span class="n">' + items.length + (critical ? ' · κρίσιμο' : '') + '</span>' +
                 '<span class="cv">' + I.chev + '</span></button>' +
                 '<div class="kl-att-p' + (attOpen ? ' open' : '') + '">' +
-                items.map(function (i) {
-                    return '<div class="kl-ai ' + i.tone + '"><b><i></i>' + esc(i.title) + '</b><p>' + esc(i.text) + '</p></div>';
-                }).join('') +
+                items.map(function (i) { return '<div class="kl-ai ' + i.tone + '"><b><i></i>' + esc(i.title) + '</b><p>' + esc(i.text) + '</p></div>'; }).join('') +
                 '</div></div>';
         }
 
@@ -1041,10 +1103,9 @@
         return '<div class="violation-card' + (isSel ? ' selected' : '') + (v.criminal ? ' kl-crim' : '') + '" data-vid="' + v.id + '">' +
             '<input type="checkbox" class="select-check kl-hidden-check" data-id="' + v.id + '"' + (isSel ? ' checked' : '') + ' tabindex="-1" aria-hidden="true">' +
             '<div class="kl-c">' +
-            '<div class="kl-r1"><div class="kl-hd">' +
-            '<span class="kl-art">' + esc(v.article) + '</span>' +
-            '<div class="kl-ttl">' + esc(stripSigns(v.name)) + '</div>' +
-            '</div><div class="kl-fine" style="color:' + fineColor(v, s) + '">' + fineHtml + '</div></div>' +
+            '<div class="kl-r1"><div class="kl-hd"><span class="kl-art">' + esc(v.article) + '</span>' +
+            '<div class="kl-ttl">' + esc(stripSigns(v.name)) + '</div></div>' +
+            '<div class="kl-fine" style="color:' + fineColor(v, s) + '">' + fineHtml + '</div></div>' +
             '<div class="kl-chips">' + sanctionChips(v, s, m) + '</div>' +
             recBadge + attHtml + signs +
             '<div class="kl-r3">' +
@@ -1114,8 +1175,7 @@
     function buildIab() {
         const ua = navigator.userAgent || '';
         const inApp = /FBAN|FBAV|Instagram|Line\/|Viber|WhatsApp|MicroMessenger/i.test(ua);
-        const standalone = window.matchMedia('(display-mode: standalone)').matches || window.navigator.standalone === true;
-        if (!inApp || standalone || document.getElementById('klIab')) return;
+        if (!inApp || standalone() || document.getElementById('klIab')) return;
         try { if (localStorage.getItem('kok_iab_dismiss') === '1') return; } catch (e) {}
         const box = document.createElement('div');
         box.id = 'klIab'; box.className = 'on';
@@ -1125,6 +1185,7 @@
             '<button type="button" class="ds" data-iab-dismiss>Συνέχεια εδώ</button></div>';
         const bar = document.getElementById('klBar');
         if (bar && bar.parentNode) bar.parentNode.insertBefore(box, bar);
+        else document.body.insertBefore(box, document.body.firstChild);
         box.addEventListener('click', function (e) {
             const t = e.target;
             if (t.closest && t.closest('[data-iab-copy]')) {
@@ -1141,6 +1202,12 @@
     // ------------------------------------------------------------
     // HOOKS + INIT
     // ------------------------------------------------------------
+    function ensure() {
+        hideHeader();
+        buildBrand();
+        paintBrand();
+    }
+
     function hook() {
         hookSort(); hookToast();
         if (typeof window.renderCard === 'function' && !window.renderCard.__kl) {
@@ -1152,7 +1219,7 @@
             const orig = window.render;
             const w = function () {
                 const r = orig.apply(this, arguments);
-                try { hideTopSearch(); paintBar(); paintFooter(); } catch (e) {}
+                try { ensure(); paintBar(); paintFooter(); } catch (e) {}
                 return r;
             };
             w.__kl = true; window.render = w;
@@ -1165,13 +1232,13 @@
         styles();
         document.body.classList.add('kl-on');
         applyTheme(); applyScale(); applyFast();
-        hideTopSearch();
-        buildBar(); buildIab(); hook();
+        hideHeader();
+        buildBar(); buildIab(); hook(); ensure();
         try { if (st.sort === 'frequent' && typeof currentSort !== 'undefined') currentSort = 'frequent'; } catch (e) {}
         paintBar(); paintFooter();
         rerender();
 
-        loadLegal().then(function () { rerender(); paintFooter(); hideTopSearch(); });
+        loadLegal().then(function () { rerender(); paintFooter(); ensure(); });
 
         try {
             const mq = window.matchMedia('(prefers-color-scheme: dark)');
@@ -1184,9 +1251,9 @@
         document.addEventListener('click', function () {
             if (queued) return;
             queued = true;
-            setTimeout(function () { queued = false; hook(); hideTopSearch(); paintBar(); paintFooter(); }, 90);
+            setTimeout(function () { queued = false; hook(); ensure(); paintBar(); paintFooter(); }, 90);
         });
-        window.addEventListener('focus', function () { paintBar(); paintFooter(); });
+        window.addEventListener('focus', function () { ensure(); paintBar(); paintFooter(); });
         setInterval(function () { paintBar(); }, 5000);
     }
 
@@ -1204,6 +1271,9 @@
     window.klBeneficiary = beneficiaryOf;
     window.klApplySearch = applySearch;
     window.klCurrentQuery = currentQuery;
+    window.klBrand = brandInfo;
+    window.klInstall = doInstall;
+    window.klMark = function () { return I.mark; };
 
     window.klGetView = getView;
     window.klSetTheme = setTheme;

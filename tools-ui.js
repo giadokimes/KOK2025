@@ -1,11 +1,8 @@
 // ============================================================
-// tools-ui.js — Μενού πεδίου, Αναζήτηση & Ρυθμίσεις (v5, FINAL)
-//
+// tools-ui.js — Μενού πεδίου, Αναζήτηση, Ρυθμίσεις (v6, FINAL)
 // Κάτω μπάρα: Αρχική / Αναζήτηση / Σύνοψη / Εργαλεία.
-// Η Αναζήτηση είναι εικονίδιο στην κάτω μπάρα — η πάνω μπάρα
-// αναζήτησης αποκρύπτεται από το layout.js, κερδίζοντας χώρο.
-// Sheet αναζήτησης: ζωντανά αποτελέσματα, γρήγορες λέξεις,
-// πρόσφατες αναζητήσεις, φίλτρο κατηγορίας, άμεση προσθήκη.
+// Πληροφορίες & Ρυθμίσεις → Ρυθμίσεις · Νόμοι · Υπηρεσίες ·
+// Ειδοποιήσεις · Οδηγός · Σχετικά (branding + copyright).
 // ============================================================
 
 (function () {
@@ -13,6 +10,8 @@
 
     const SHEET_Z = 10060;
     const RECENT_KEY = 'kok_recent_searches';
+    const AUTHOR = 'Σιάκος Φιλάρετος';
+    const APPNAME = 'ΚΟΚ Τσέπης';
     let built = false, els = null, legal = null, openSheet = null, infoTab = 'set';
     let sq = '', scat = 'all', searchTimer = null;
 
@@ -62,6 +61,14 @@
         const hay = String(v.article || '').toLowerCase() + ' ' + String(v.name || '').toLowerCase();
         return (legal.beneficiary.publicLaws || []).some(function (l) { return hay.indexOf(String(l).toLowerCase()) >= 0; }) ? 'dou' : 'ota';
     }
+    function brand() {
+        if (typeof window.klBrand === 'function') { try { return window.klBrand(); } catch (e) {} }
+        return { app: APPNAME, author: AUTHOR, version: '', installed: false, canInstall: false };
+    }
+    function mark() {
+        if (typeof window.klMark === 'function') { try { return window.klMark(); } catch (e) {} }
+        return '<svg viewBox="0 0 32 32"><path d="M16 2.2l11.9 6.9v13.8L16 29.8 4.1 22.9V9.1z" fill="#D9B36C" stroke="#8A6D33" stroke-width="1.4"/><circle cx="16" cy="16" r="2.6" fill="#0B1F3A"/></svg>';
+    }
     function call(names, arg) {
         for (let i = 0; i < names.length; i++) {
             const fn = window[names[i]];
@@ -87,34 +94,23 @@
         } catch (e) {}
     }
 
-    const QUICK = [
-        'ΚΤΕΟ', 'Αλκοόλ', 'Κράνος', 'Ζώνη', 'ΑμεΑ', 'Ταχύτητα', 'Κινητό',
-        'STOP', 'Ερυθρός', 'Ανασφάλιστο', 'Πινακίδες', 'Φορτηγά', 'ΕΠΗΟ',
-        'Υποτροπή', 'ΛΕΑ', 'Φώτα', 'Διάβαση', 'Άδεια'
-    ];
+    const QUICK = ['ΚΤΕΟ', 'Αλκοόλ', 'Κράνος', 'Ζώνη', 'ΑμεΑ', 'Ταχύτητα', 'Κινητό', 'STOP',
+        'Ερυθρός', 'Ανασφάλιστο', 'Πινακίδες', 'Φορτηγά', 'ΕΠΗΟ', 'Υποτροπή', 'ΛΕΑ', 'Φώτα', 'Διάβαση', 'Άδεια'];
     const CATS = [
-        { id: 'all', label: 'Όλες' },
-        { id: 'στάθμευση', label: 'Στάθμευση' },
-        { id: 'σήμανση', label: 'Σήμανση' },
-        { id: 'κίνηση', label: 'Κίνηση' },
-        { id: 'ταχύτητα', label: 'Ταχύτητα' },
-        { id: 'αλκοόλ', label: 'Αλκοόλ' },
-        { id: 'ασφάλεια', label: 'Ασφάλεια' },
-        { id: 'δίκυκλα', label: 'Δίκυκλα' },
-        { id: 'ΕΠΗΟ', label: 'ΕΠΗΟ' },
-        { id: 'φορτηγά', label: 'Φορτηγά' },
-        { id: 'έγγραφα', label: 'Έγγραφα' },
-        { id: 'υποτροπή', label: 'Υποτροπή' }
+        { id: 'all', label: 'Όλες' }, { id: 'στάθμευση', label: 'Στάθμευση' }, { id: 'σήμανση', label: 'Σήμανση' },
+        { id: 'κίνηση', label: 'Κίνηση' }, { id: 'ταχύτητα', label: 'Ταχύτητα' }, { id: 'αλκοόλ', label: 'Αλκοόλ' },
+        { id: 'ασφάλεια', label: 'Ασφάλεια' }, { id: 'δίκυκλα', label: 'Δίκυκλα' }, { id: 'ΕΠΗΟ', label: 'ΕΠΗΟ' },
+        { id: 'φορτηγά', label: 'Φορτηγά' }, { id: 'έγγραφα', label: 'Έγγραφα' }, { id: 'υποτροπή', label: 'Υποτροπή' }
     ];
 
     const VIEW_FALLBACK = {
         theme: 'auto', scale: 1, fast: false, sort: 'frequent', scaleMin: 0.85, scaleMax: 1.6,
         themes: [
-            { id: 'auto',  label: 'Αυτόματο', hint: 'Ακολουθεί το σύστημα' },
-            { id: 'light', label: 'Φωτεινό',  hint: 'Εσωτερικό, συννεφιά' },
-            { id: 'sun',   label: 'Ήλιος',    hint: 'Μέγιστη αντίθεση στον ήλιο' },
-            { id: 'dark',  label: 'Σκούρο',   hint: 'Βράδυ, χαμηλός φωτισμός' },
-            { id: 'night', label: 'Νύχτα',    hint: 'Χωρίς λευκές αναλαμπές' }
+            { id: 'auto', label: 'Αυτόματο', hint: 'Ακολουθεί το σύστημα' },
+            { id: 'light', label: 'Φωτεινό', hint: 'Εσωτερικό, συννεφιά' },
+            { id: 'sun', label: 'Ήλιος', hint: 'Μέγιστη αντίθεση στον ήλιο' },
+            { id: 'dark', label: 'Σκούρο', hint: 'Βράδυ, χαμηλός φωτισμός' },
+            { id: 'night', label: 'Νύχτα', hint: 'Χωρίς λευκές αναλαμπές' }
         ]
     };
     function view() {
@@ -145,12 +141,14 @@
         undo: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><path d="M3 5v6h6"/><path d="M5.2 15a8 8 0 1 0 1.9-8.4L3 11"/></svg>',
         plus: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.7" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg>',
         ok: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 12.5l5.5 5.5L20 6.5"/></svg>',
-        plate: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><rect x="2.5" y="7" width="19" height="10" rx="2"/><path d="M7 11v2M11 11v2M15 11v2M19 11v2"/></svg>',
         star: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3.5l2.7 5.6 6.1.9-4.4 4.3 1 6.1-5.4-2.9-5.4 2.9 1-6.1L3.2 10l6.1-.9z"/></svg>',
         bolt: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><path d="M13 2L4 14h7l-1 8 9-12h-7z"/></svg>',
         warn: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3l9.5 17H2.5z"/><path d="M12 9.5v4.5"/><circle cx="12" cy="17" r=".9" fill="currentColor"/></svg>',
         clock: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3.5 2"/></svg>',
-        target: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="7"/><circle cx="12" cy="12" r="2.4"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3"/></svg>'
+        target: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="7"/><circle cx="12" cy="12" r="2.4"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3"/></svg>',
+        down: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v12"/><path d="M7 11l5 5 5-5"/><path d="M4 20h16"/></svg>',
+        link: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><path d="M10 13a5 5 0 0 0 7.5.5l2-2a5 5 0 0 0-7-7l-1 1"/><path d="M14 11a5 5 0 0 0-7.5-.5l-2 2a5 5 0 0 0 7 7l1-1"/></svg>',
+        shield: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3l8 3v6c0 5-3.5 8.2-8 9-4.5-.8-8-4-8-9V6z"/><path d="M9 12l2 2 4-4"/></svg>'
     };
 
     function styles() {
@@ -172,6 +170,7 @@
             '#tuNav .dot{position:absolute;top:5px;right:calc(50% - 19px);width:9px;height:9px;border-radius:50%;background:#D9B36C;box-shadow:0 0 0 2px var(--bg2,#fff)}',
             'body.kl-tools{padding-bottom:calc(70px + env(safe-area-inset-bottom))}',
             'body.kl-tools .selection-footer{bottom:calc(66px + env(safe-area-inset-bottom))!important}',
+            'body.kl-tools #klBrand{margin-bottom:96px}',
             'body.dark #tuNav,body.kl-night #tuNav{background:#0A1526;border-top-color:rgba(217,179,108,.2)}',
             'body.dark #tuNav button,body.kl-night #tuNav button{color:#C0A876}',
             'body.dark #tuNav button.on,body.kl-night #tuNav button.on{color:#F0D9A8;background:rgba(217,179,108,.16)}',
@@ -191,7 +190,6 @@
             '.tu-body::-webkit-scrollbar-thumb{background:linear-gradient(180deg,#D9B36C,#A8762F);border-radius:8px;border:2px solid transparent;background-clip:padding-box}',
             '.tu-body::-webkit-scrollbar-thumb:hover{background:linear-gradient(180deg,#F0D9A8,#D9B36C);background-clip:padding-box}',
 
-            /* ΑΝΑΖΗΤΗΣΗ */
             '.tu-sbox{position:sticky;top:-13px;z-index:3;margin:-13px -13px 11px;padding:12px 13px 10px;background:var(--bg,#f4f7fb);border-bottom:1px solid var(--border,rgba(0,0,0,.08))}',
             '.tu-sfield{display:flex;align-items:center;gap:9px;height:54px;padding:0 12px;border-radius:14px;border:2px solid #D9B36C;background:var(--bg2,#fff);box-shadow:0 3px 12px rgba(11,31,58,.1)}',
             '.tu-sfield svg{width:21px;height:21px;flex:0 0 auto;color:#A8762F}',
@@ -213,7 +211,6 @@
             '.tu-smeta .cnt b{color:#DC2626;font-size:14px}',
             '.tu-apply{flex:0 0 auto;min-height:38px;padding:0 13px;border-radius:10px;border:1.5px solid #A8762F;background:linear-gradient(135deg,#D9B36C,#A8762F);color:#0B1F3A;font:inherit;font-size:12px;font-weight:800;cursor:pointer;display:inline-flex;align-items:center;gap:6px}',
             '.tu-apply svg{width:15px;height:15px}',
-
             '.tu-res{display:flex;align-items:flex-start;gap:10px;width:100%;padding:11px 12px;margin-bottom:8px;border-radius:13px;border:1px solid var(--border,rgba(0,0,0,.08));background:var(--bg2,#fff);text-align:left;font:inherit;cursor:pointer;touch-action:manipulation;transition:transform .1s}',
             '.tu-res:active{transform:scale(.99)}',
             '.tu-res.sel{border-color:#0B1F3A;box-shadow:inset 3px 0 0 #0B1F3A}',
@@ -331,6 +328,22 @@
             '.tu-reset svg{width:17px;height:17px}',
             'body.dark .tu-reset,body.kl-night .tu-reset{color:#FCA5A5}',
 
+            /* ΣΧΕΤΙΚΑ */
+            '.tu-about{display:flex;flex-direction:column;align-items:center;text-align:center;padding:22px 16px 18px;border-radius:16px;background:linear-gradient(160deg,#0B1F3A,#173257 58%,#2A2145);border:1.5px solid rgba(217,179,108,.45);color:#fff}',
+            '.tu-about .lg{width:64px;height:64px;margin-bottom:12px}',
+            '.tu-about .lg svg{width:64px;height:64px;display:block}',
+            '.tu-about h3{margin:0;font-size:20px;font-weight:900;letter-spacing:.4px}',
+            '.tu-about .tl{margin-top:6px;font-size:11.5px;font-weight:700;letter-spacing:.6px;color:#D9B36C;text-transform:uppercase}',
+            '.tu-about .ds{margin-top:11px;font-size:12.5px;line-height:1.6;color:#C7D6EA;max-width:340px}',
+            '.tu-about .cr{margin-top:15px;padding:9px 16px;border-radius:999px;background:rgba(217,179,108,.16);border:1px solid rgba(217,179,108,.5);font-size:13px;font-weight:800;color:#F0D9A8;letter-spacing:.3px}',
+            '.tu-about .vr{margin-top:9px;font-size:10.5px;font-weight:700;letter-spacing:.6px;color:#9FB6D4}',
+            '.tu-abtn{display:flex;gap:8px;flex-wrap:wrap;margin-top:12px}',
+            '.tu-ab{flex:1 1 auto;min-height:50px;padding:0 14px;border-radius:13px;border:1.5px solid var(--border,rgba(0,0,0,.12));background:var(--bg2,#fff);color:var(--text,#0B1F3A);font:inherit;font-size:13px;font-weight:800;cursor:pointer;display:inline-flex;align-items:center;justify-content:center;gap:8px}',
+            '.tu-ab svg{width:17px;height:17px}',
+            '.tu-ab.p{background:linear-gradient(135deg,#D9B36C,#A8762F);border-color:#A8762F;color:#0B1F3A}',
+            '.tu-legal{margin-top:12px;padding:11px 13px;border-radius:12px;background:var(--surface2,rgba(0,0,0,.04));border:1px solid var(--border,rgba(0,0,0,.08));font-size:11.5px;line-height:1.6;color:var(--text2,#42536B)}',
+            '.tu-legal b{display:block;font-size:10px;font-weight:800;letter-spacing:1px;color:var(--text2,#5B6B80);text-transform:uppercase;margin-bottom:6px}',
+
             '.tu-sum{background:var(--bg2,#fff);border:1px solid var(--border,rgba(0,0,0,.08));border-radius:14px;padding:12px;margin-bottom:11px}',
             '.tu-sum .tot{display:flex;align-items:baseline;justify-content:space-between;gap:10px;padding:7px 0;border-top:1px solid var(--border,rgba(0,0,0,.07))}',
             '.tu-sum .tot:first-child{border-top:0;padding-top:0}',
@@ -357,20 +370,18 @@
             '.tu-pay summary{cursor:pointer;font-size:11.5px;font-weight:700;color:#1E5AA8}',
             '.tu-pay details p{margin:6px 0 0;font-size:11.5px;color:var(--text2,#42536B)}',
 
-            '@media(max-width:380px){.tu-tile{min-height:100px;font-size:12px}.tu-tile svg{width:28px;height:28px}#tuNav button{font-size:10px;min-height:50px}.tu-sq{width:48px;height:48px;font-size:15px}.tu-res .nm{font-size:12.5px}}'
+            '@media(max-width:380px){.tu-tile{min-height:100px;font-size:12px}.tu-tile svg{width:28px;height:28px}#tuNav button{font-size:10px;min-height:50px}.tu-sq{width:48px;height:48px;font-size:15px}.tu-res .nm{font-size:12.5px}.tu-about h3{font-size:18px}}'
         ].join('\n');
         document.head.appendChild(s);
     }
 
     function sheet(id, title, sub) {
         const ov = document.createElement('div');
-        ov.className = 'tu-ov';
-        ov.id = id;
+        ov.className = 'tu-ov'; ov.id = id;
         ov.setAttribute('role', 'dialog');
         ov.setAttribute('aria-modal', 'true');
-        ov.innerHTML =
-            '<div class="tu-card">' +
-            '<div class="tu-head"><div><h2>' + esc(title) + '</h2>' + (sub ? '<small>' + esc(sub) + '</small>' : '') + '</div>' +
+        ov.innerHTML = '<div class="tu-card"><div class="tu-head"><div><h2>' + esc(title) + '</h2>' +
+            (sub ? '<small>' + esc(sub) + '</small>' : '') + '</div>' +
             '<button type="button" class="tu-x" data-tu-close aria-label="Κλείσιμο">' + S.close + '</button></div>' +
             '<div class="tu-body" data-tu-body></div></div>';
         document.body.appendChild(ov);
@@ -402,7 +413,7 @@
             qdot: nav.querySelector('[data-tu-qdot]'),
             search: sheet('tuSearch', 'Αναζήτηση παράβασης', 'ΑΡΘΡΟ · ΛΕΞΗ · ΚΩΔΙΚΟΣ'),
             tools: sheet('tuTools', 'Εργαλεία', 'ΟΛΑ ΣΕ ΕΝΑ ΣΗΜΕΙΟ'),
-            info: sheet('tuInfo', 'Πληροφορίες & Ρυθμίσεις', 'ΕΜΦΑΝΙΣΗ · ΝΟΜΟΙ · ΥΠΗΡΕΣΙΕΣ'),
+            info: sheet('tuInfo', 'Πληροφορίες & Ρυθμίσεις', 'ΕΜΦΑΝΙΣΗ · ΝΟΜΟΙ · ΣΧΕΤΙΚΑ'),
             sum: sheet('tuSum', 'Σύνοψη βεβαίωσης', 'ΠΡΟΣ ΕΝΤΥΠΟ')
         };
 
@@ -418,10 +429,7 @@
         window.addEventListener('klviewchange', function () { if (openSheet === 'info' && infoTab === 'set') syncSettings(); });
         window.addEventListener('klsearchchange', paintNavState);
 
-        paintTools();
-        paintInfo();
-        paintNavState();
-        setActiveTab('home');
+        paintTools(); paintInfo(); paintNavState(); setActiveTab('home');
     }
 
     function setActiveTab(k) {
@@ -430,7 +438,6 @@
             b.classList.toggle('on', b.getAttribute('data-tu-nav') === k);
         });
     }
-
     function paintNavState() {
         if (!els) return;
         const n = selection().length;
@@ -440,21 +447,15 @@
         try { q = typeof window.klCurrentQuery === 'function' ? window.klCurrentQuery() : ''; } catch (e) {}
         els.qdot.hidden = !String(q || '').trim();
     }
-
     function onNav(e) {
         const b = e.target.closest ? e.target.closest('[data-tu-nav]') : null;
         if (!b) return;
         const k = b.getAttribute('data-tu-nav');
-        if (k === 'home') {
-            close(); setActiveTab('home');
-            window.scrollTo({ top: 0, behavior: 'smooth' });
-            return;
-        }
+        if (k === 'home') { close(); setActiveTab('home'); window.scrollTo({ top: 0, behavior: 'smooth' }); return; }
         if (k === 'search') { setActiveTab('search'); openSearch(); return; }
         if (k === 'sum') { setActiveTab('sum'); paintSum(); show('sum'); return; }
         if (k === 'tools') { setActiveTab('tools'); paintTools(); show('tools'); return; }
     }
-
     function show(k) {
         close(true);
         const ov = els[k];
@@ -464,7 +465,6 @@
         document.body.classList.add('modal-open');
         if (typeof window.syncModalLock === 'function') window.syncModalLock();
     }
-
     function close(keepTab) {
         ['search', 'tools', 'info', 'sum'].forEach(function (k) { if (els && els[k]) els[k].classList.remove('on'); });
         openSheet = null;
@@ -476,15 +476,12 @@
     // ------------------------------------------------------------
     // ΑΝΑΖΗΤΗΣΗ
     // ------------------------------------------------------------
-    function recent() {
-        try { const r = JSON.parse(localStorage.getItem(RECENT_KEY) || '[]'); return Array.isArray(r) ? r : []; } catch (e) { return []; }
-    }
+    function recent() { try { const r = JSON.parse(localStorage.getItem(RECENT_KEY) || '[]'); return Array.isArray(r) ? r : []; } catch (e) { return []; } }
     function pushRecent(q) {
         const t = String(q || '').trim();
         if (t.length < 2) return;
         let r = recent().filter(function (x) { return nz(x) !== nz(t); });
-        r.unshift(t);
-        r = r.slice(0, 8);
+        r.unshift(t); r = r.slice(0, 8);
         try { localStorage.setItem(RECENT_KEY, JSON.stringify(r)); } catch (e) {}
     }
     function clearRecent() { try { localStorage.removeItem(RECENT_KEY); } catch (e) {} }
@@ -498,10 +495,7 @@
             if (art === t) s = 120;
             else if (art.indexOf(t) === 0) s = 90;
             else if (art.indexOf(t) >= 0) s = 70;
-            if (!s) {
-                if (name.indexOf(t) === 0) s = 60;
-                else if (name.indexOf(t) >= 0) s = 45;
-            }
+            if (!s) { if (name.indexOf(t) === 0) s = 60; else if (name.indexOf(t) >= 0) s = 45; }
             if (!s && cat.indexOf(t) >= 0) s = 30;
             if (!s && det.indexOf(t) >= 0) s = 20;
             if (!s && desc.indexOf(t) >= 0) s = 12;
@@ -512,7 +506,6 @@
         total += (typeof v.severity === 'number' ? v.severity : 0);
         return total;
     }
-
     function results() {
         const rows = catalog();
         const tokens = nz(sq).split(' ').filter(Boolean);
@@ -531,13 +524,11 @@
         }
         return out;
     }
-
     function highlight(text) {
         const tokens = nz(sq).split(' ').filter(function (t) { return t.length >= 2; });
         const raw = String(text || '');
         if (!tokens.length) return esc(raw);
-        const flat = nz(raw);
-        const marks = [];
+        const flat = nz(raw), marks = [];
         tokens.forEach(function (t) {
             let i = flat.indexOf(t);
             while (i >= 0 && marks.length < 24) { marks.push([i, i + t.length]); i = flat.indexOf(t, i + t.length); }
@@ -554,10 +545,8 @@
             out += esc(raw.slice(pos, m[0])) + '<span class="tu-mark">' + esc(raw.slice(m[0], m[1])) + '</span>';
             pos = m[1];
         });
-        out += esc(raw.slice(pos));
-        return out;
+        return out + esc(raw.slice(pos));
     }
-
     function resTags(v) {
         const s = sanctionsOf(v), m = metaFor(v), t = [];
         if (s.lifeLicense) t.push('<span class="tg c">Δίπλωμα δια βίου</span>');
@@ -572,7 +561,6 @@
         if (!t.length) t.push('<span class="tg n">Καμία αφαίρεση</span>');
         return t.join('');
     }
-
     function openSearch() {
         let cur = '';
         try { cur = typeof window.klCurrentQuery === 'function' ? window.klCurrentQuery() : ''; } catch (e) {}
@@ -584,27 +572,21 @@
             if (i) { i.focus(); try { i.setSelectionRange(i.value.length, i.value.length); } catch (e) {} }
         }, 120);
     }
-
     function paintSearch(full) {
         const body = els.search.querySelector('[data-tu-body]');
         if (full || !body.querySelector('[data-tu-sq]')) {
             setHtml(body,
-                '<div class="tu-sbox">' +
-                '<div class="tu-sfield">' + S.search +
+                '<div class="tu-sbox"><div class="tu-sfield">' + S.search +
                 '<input type="search" data-tu-sq placeholder="π.χ. ΚΤΕΟ, 46§7, κράνος, ΑμεΑ…" autocomplete="off" enterkeyhint="search" value="' + esc(sq) + '" aria-label="Αναζήτηση παράβασης">' +
                 '<button type="button" class="tu-clr" data-tu-sclr aria-label="Καθαρισμός">' + S.close + '</button></div>' +
-                '<div class="tu-chipsrow" data-tu-quick></div>' +
-                '<div class="tu-cats" data-tu-cats></div>' +
+                '<div class="tu-chipsrow" data-tu-quick></div><div class="tu-cats" data-tu-cats></div>' +
                 '<div class="tu-smeta"><span class="cnt" data-tu-cnt></span>' +
-                '<button type="button" class="tu-apply" data-tu-sapply>' + S.target + 'Δείξε στη λίστα</button></div>' +
-                '</div>' +
+                '<button type="button" class="tu-apply" data-tu-sapply>' + S.target + 'Δείξε στη λίστα</button></div></div>' +
                 '<div data-tu-sres></div>');
-            paintQuick();
-            paintCats();
+            paintQuick(); paintCats();
         }
         paintResults();
     }
-
     function paintQuick() {
         const box = els.search.querySelector('[data-tu-quick]');
         if (!box) return;
@@ -612,51 +594,39 @@
             return '<button type="button" class="tu-qk' + (nz(sq) === nz(q) ? ' on' : '') + '" data-tu-q="' + esc(q) + '">' + esc(q) + '</button>';
         }).join(''));
     }
-
     function paintCats() {
         const box = els.search.querySelector('[data-tu-cats]');
         if (!box) return;
-        const rows = catalog();
-        const present = {};
+        const rows = catalog(), present = {};
         rows.forEach(function (v) { present[v.category] = (present[v.category] || 0) + 1; });
         setHtml(box, CATS.filter(function (c) { return c.id === 'all' || present[c.id]; }).map(function (c) {
             const n = c.id === 'all' ? rows.length : (present[c.id] || 0);
-            return '<button type="button" class="tu-ct' + (scat === c.id ? ' on' : '') + '" data-tu-cat="' + esc(c.id) + '">' +
-                esc(c.label) + ' ' + n + '</button>';
+            return '<button type="button" class="tu-ct' + (scat === c.id ? ' on' : '') + '" data-tu-cat="' + esc(c.id) + '">' + esc(c.label) + ' ' + n + '</button>';
         }).join(''));
     }
-
     function paintResults() {
         const box = els.search.querySelector('[data-tu-sres]');
         const cnt = els.search.querySelector('[data-tu-cnt]');
         if (!box) return;
-        const list = results();
-        const shown = list.slice(0, 40);
-        if (cnt) {
-            cnt.innerHTML = list.length
-                ? '<b>' + list.length + '</b> ' + (list.length === 1 ? 'παράβαση' : 'παραβάσεις') + (list.length > shown.length ? ' · εμφανίζονται ' + shown.length : '')
-                : 'Κανένα αποτέλεσμα';
-        }
+        const list = results(), shown = list.slice(0, 40);
+        if (cnt) cnt.innerHTML = list.length
+            ? '<b>' + list.length + '</b> ' + (list.length === 1 ? 'παράβαση' : 'παραβάσεις') + (list.length > shown.length ? ' · εμφανίζονται ' + shown.length : '')
+            : 'Κανένα αποτέλεσμα';
         if (!list.length) {
             const rec = recent();
-            setHtml(box,
-                '<div class="tu-empty">Δεν βρέθηκε παράβαση για «' + esc(sq) + '».<br>Δοκίμασε άλλη λέξη, άρθρο χωρίς τόνους, ή καθάρισε την κατηγορία.</div>' +
+            setHtml(box, '<div class="tu-empty">Δεν βρέθηκε παράβαση για «' + esc(sq) + '».<br>Δοκίμασε άλλη λέξη, άρθρο χωρίς τόνους, ή καθάρισε την κατηγορία.</div>' +
                 (rec.length ? '<div class="tu-sect">Πρόσφατες<span class="sp"></span><button type="button" data-tu-rclr>Διαγραφή</button></div><div class="tu-rec">' +
                     rec.map(function (r) { return '<button type="button" class="tu-rc" data-tu-q="' + esc(r) + '">' + S.clock + esc(r) + '</button>'; }).join('') + '</div>' : ''));
             return;
         }
         let html = shown.map(function (v) {
-            const f = fineOf(v);
-            const sel = isSel(v.id);
+            const f = fineOf(v), sel = isSel(v.id);
             return '<div class="tu-res' + (sel ? ' sel' : '') + (v.criminal ? ' crim' : '') + '" data-tu-open="' + v.id + '" role="button" tabindex="0">' +
-                '<div class="bd"><span class="art">' + esc(v.article) + '</span>' +
-                '<div class="nm">' + highlight(v.name) + '</div>' +
+                '<div class="bd"><span class="art">' + esc(v.article) + '</span><div class="nm">' + highlight(v.name) + '</div>' +
                 '<div class="mt">' + resTags(v) + '</div></div>' +
                 '<div class="rt"><span class="fn">' + (typeof f === 'number' ? fmt(f) : esc(f)) + '</span>' +
-                '<button type="button" class="tu-add' + (sel ? ' on' : '') + '" data-tu-add="' + v.id + '" aria-label="' + (sel ? 'Αφαίρεση από σύνοψη' : 'Προσθήκη στη σύνοψη') + '">' + (sel ? S.ok : S.plus) + '</button>' +
-                '</div></div>';
+                '<button type="button" class="tu-add' + (sel ? ' on' : '') + '" data-tu-add="' + v.id + '" aria-label="' + (sel ? 'Αφαίρεση από σύνοψη' : 'Προσθήκη στη σύνοψη') + '">' + (sel ? S.ok : S.plus) + '</button></div></div>';
         }).join('');
-
         if (!sq.trim()) {
             const rec = recent();
             if (rec.length) {
@@ -665,40 +635,24 @@
                     '</div><div class="tu-sect">Όλος ο κατάλογος κατά βαρύτητα</div>' + html;
             }
         }
-        if (list.length > shown.length) {
-            html += '<p class="tu-note">Εμφανίζονται τα 40 πιο σχετικά. Πρόσθεσε λέξη ή διάλεξε κατηγορία για να περιορίσεις τα αποτελέσματα.</p>';
-        }
+        if (list.length > shown.length) html += '<p class="tu-note">Εμφανίζονται τα 40 πιο σχετικά. Πρόσθεσε λέξη ή διάλεξε κατηγορία για να περιορίσεις τα αποτελέσματα.</p>';
         setHtml(box, html);
     }
-
     function onSearchInput(e) {
         const i = e.target.closest ? e.target.closest('[data-tu-sq]') : null;
         if (!i) return;
         sq = i.value;
         if (searchTimer) clearTimeout(searchTimer);
-        searchTimer = setTimeout(function () {
-            searchTimer = null;
-            paintQuick();
-            paintResults();
-        }, 90);
+        searchTimer = setTimeout(function () { searchTimer = null; paintQuick(); paintResults(); }, 90);
     }
-
     function onSearchKey(e) {
         const i = e.target.closest ? e.target.closest('[data-tu-sq]') : null;
-        if (!i) return;
-        if (e.key === 'Enter') {
-            e.preventDefault();
-            pushRecent(sq);
-            applyToList();
-        }
+        if (i && e.key === 'Enter') { e.preventDefault(); pushRecent(sq); applyToList(); }
     }
-
     function applyToList() {
         pushRecent(sq);
         if (typeof window.klApplySearch === 'function') window.klApplySearch(sq);
-        close();
-        setActiveTab('home');
-        paintNavState();
+        close(); setActiveTab('home'); paintNavState();
         setTimeout(function () {
             const list = document.getElementById('list') || document.querySelector('.list');
             if (list) list.scrollIntoView({ block: 'start', behavior: 'smooth' });
@@ -706,64 +660,50 @@
         }, 160);
         toast(sq.trim() ? 'Φίλτρο: ' + sq.trim() : 'Εμφανίζονται όλες οι παραβάσεις.');
     }
-
     function focusCard(id) {
         pushRecent(sq);
         if (typeof window.klApplySearch === 'function') window.klApplySearch('');
-        close();
-        setActiveTab('home');
-        paintNavState();
+        close(); setActiveTab('home'); paintNavState();
         setTimeout(function () {
             if (typeof window.focusViolation === 'function') { try { window.focusViolation(id); } catch (e) {} }
             let card = document.querySelector('.violation-card[data-vid="' + id + '"]');
-            if (!card) {
-                const cb = document.querySelector('.select-check[data-id="' + id + '"]');
-                if (cb) card = cb.closest('.violation-card');
-            }
+            if (!card) { const cb = document.querySelector('.select-check[data-id="' + id + '"]'); if (cb) card = cb.closest('.violation-card'); }
             if (card) {
                 card.scrollIntoView({ block: 'center', behavior: 'smooth' });
-                card.classList.remove('kl-hit');
-                void card.offsetWidth;
-                card.classList.add('kl-hit');
+                card.classList.remove('kl-hit'); void card.offsetWidth; card.classList.add('kl-hit');
                 setTimeout(function () { card.classList.remove('kl-hit'); }, 1700);
             }
         }, 180);
     }
-
     function onSearchClick(e) {
         const t = e.target;
         const add = t.closest ? t.closest('[data-tu-add]') : null;
         if (add) {
             e.stopPropagation();
-            const id = parseInt(add.getAttribute('data-tu-add'), 10);
-            toggleSel(id);
+            toggleSel(parseInt(add.getAttribute('data-tu-add'), 10));
             paintResults(); paintNavState();
             if (openSheet === 'sum') paintSum();
             return;
         }
         const open = t.closest ? t.closest('[data-tu-open]') : null;
         if (open) { focusCard(parseInt(open.getAttribute('data-tu-open'), 10)); return; }
-
         const q = t.closest ? t.closest('[data-tu-q]') : null;
         if (q) {
             sq = q.getAttribute('data-tu-q');
             const i = els.search.querySelector('[data-tu-sq]');
             if (i) { i.value = sq; i.focus(); }
-            paintQuick(); paintResults();
-            return;
+            paintQuick(); paintResults(); return;
         }
         const c = t.closest ? t.closest('[data-tu-cat]') : null;
         if (c) { scat = c.getAttribute('data-tu-cat'); paintCats(); paintResults(); return; }
-
         if (t.closest && t.closest('[data-tu-sclr]')) {
             sq = '';
             const i = els.search.querySelector('[data-tu-sq]');
             if (i) { i.value = ''; i.focus(); }
-            paintQuick(); paintResults();
-            return;
+            paintQuick(); paintResults(); return;
         }
         if (t.closest && t.closest('[data-tu-rclr]')) { clearRecent(); paintResults(); return; }
-        if (t.closest && t.closest('[data-tu-sapply]')) { applyToList(); return; }
+        if (t.closest && t.closest('[data-tu-sapply]')) applyToList();
     }
 
     // ------------------------------------------------------------
@@ -783,10 +723,9 @@
             '<button type="button" class="tu-wide" data-tu-tool="settings">' + S.sliders +
             '<span class="tx">Ρυθμίσεις<small>Θέμα · Μέγεθος γραμμάτων · Απόδοση</small></span><span class="cv">' + S.chev + '</span></button>' +
             '<button type="button" class="tu-wide" data-tu-tool="info">' + S.info +
-            '<span class="tx">Πληροφορίες<small>Νόμοι · Υπηρεσίες · Ειδοποιήσεις · Οδηγός</small></span><span class="cv">' + S.chev + '</span></button>' +
+            '<span class="tx">Πληροφορίες<small>Νόμοι · Υπηρεσίες · Οδηγός · Σχετικά</small></span><span class="cv">' + S.chev + '</span></button>' +
             '<div class="tu-hint"><b>Η αρχική οθόνη μένει καθαρή</b>Όχημα, δήμος, σημείο ελέγχου και οι κάρτες των παραβάσεων. Η αναζήτηση είναι στην κάτω μπάρα, όλοι οι υπολογισμοί και οι ρυθμίσεις εδώ.</div>');
     }
-
     function onTools(e) {
         const b = e.target.closest ? e.target.closest('[data-tu-tool]') : null;
         if (!b) return;
@@ -818,8 +757,7 @@
                     esc(t.label) + '<small>' + esc(t.hint) + '</small></button>';
             }).join('') + '</div>' +
             '<div class="tu-sect">Μέγεθος γραμμάτων</div>' +
-            '<div class="tu-size">' +
-            '<button type="button" class="tu-sq" data-tu-size="-" aria-label="Μικρότερα γράμματα">A−</button>' +
+            '<div class="tu-size"><button type="button" class="tu-sq" data-tu-size="-" aria-label="Μικρότερα γράμματα">A−</button>' +
             '<div class="tu-sizeval"><b data-tu-pct>' + pct + '%</b><span>Κλιμάκωση</span></div>' +
             '<button type="button" class="tu-sq" data-tu-size="+" aria-label="Μεγαλύτερα γράμματα">A+</button></div>' +
             '<input type="range" class="tu-range" data-tu-range min="' + min + '" max="' + max + '" step="5" value="' + pct + '" aria-label="Μέγεθος γραμμάτων">' +
@@ -837,12 +775,32 @@
             '<p class="tu-note">Οι ρυθμίσεις αποθηκεύονται μόνο σε αυτή τη συσκευή και ισχύουν αμέσως σε όλη την εφαρμογή.</p>';
     }
 
+    function aboutHtml() {
+        const b = brand();
+        return '<div class="tu-about">' +
+            '<span class="lg">' + mark() + '</span>' +
+            '<h3>' + esc(b.app || APPNAME) + '</h3>' +
+            '<span class="tl">Βοηθητικό εργαλείο πεδίου</span>' +
+            '<span class="ds">Κώδικας Οδικής Κυκλοφορίας, κυρώσεις, υποτροπές και αυτόματος εντοπισμός δήμου — όλα διαθέσιμα χωρίς σύνδεση, στη στιγμή της βεβαίωσης.</span>' +
+            '<span class="cr">© ' + esc(b.author || AUTHOR) + '</span>' +
+            (b.version ? '<span class="vr">Δεδομένα ' + esc(b.version) + '</span>' : '') +
+            '</div>' +
+            '<div class="tu-abtn">' +
+            (b.canInstall ? '<button type="button" class="tu-ab p" data-tu-do="install">' + S.down + 'Εγκατάσταση</button>' : '') +
+            '<button type="button" class="tu-ab" data-tu-do="share">' + S.link + 'Αντιγραφή συνδέσμου</button>' +
+            '</div>' +
+            (b.installed ? '<p class="tu-note">Η εφαρμογή είναι εγκατεστημένη στη συσκευή και λειτουργεί πλήρως χωρίς σύνδεση.</p>' :
+                '<p class="tu-note">Για εγκατάσταση: μενού browser → «Προσθήκη στην αρχική οθόνη». Μετά λειτουργεί χωρίς σύνδεση.</p>') +
+            '<div class="tu-legal"><b>Νομική βάση</b><span data-tu-basis2>Φόρτωση…</span></div>' +
+            '<div class="tu-legal"><b>Σημείωση χρήσης</b>Το εργαλείο υποβοηθά τη βεβαίωση και δεν υποκαθιστά το ισχύον νομικό κείμενο ούτε την υπηρεσιακή εγκύκλιο. Η ευθύνη της ορθής βεβαίωσης παραμένει στο βεβαιούν όργανο.</div>';
+    }
+
     function paintInfo() {
         const body = els.info.querySelector('[data-tu-body]');
         const tabs = [
             { id: 'set', label: 'Ρυθμίσεις' }, { id: 'law', label: 'Νόμοι' },
             { id: 'svc', label: 'Υπηρεσίες' }, { id: 'push', label: 'Ειδοποιήσεις' },
-            { id: 'guide', label: 'Οδηγός' }
+            { id: 'guide', label: 'Οδηγός' }, { id: 'about', label: 'Σχετικά' }
         ];
         setHtml(body,
             '<div class="tu-tabs">' + tabs.map(function (t) {
@@ -862,15 +820,17 @@
             '<div class="tu-pane' + (infoTab === 'guide' ? ' on' : '') + '" data-tu-ipane="guide">' +
             '<button type="button" class="tu-row" data-tu-do="guide">' + S.doc + '<span class="tx">Οδηγός χρήσης<small>Πώς δουλεύει η εφαρμογή στο πεδίο</small></span></button>' +
             '<button type="button" class="tu-row" data-tu-do="print">' + S.printer + '<span class="tx">Εκτύπωση σελίδας<small>Για αρχειοθέτηση ή αναφορά</small></span></button>' +
-            '<button type="button" class="tu-row" data-tu-do="privacy">' + S.info + '<span class="tx">Απόρρητο<small>Τι μένει στη συσκευή και τι διαβιβάζεται</small></span></button></div>');
+            '<button type="button" class="tu-row" data-tu-do="privacy">' + S.shield + '<span class="tx">Απόρρητο<small>Τι μένει στη συσκευή και τι διαβιβάζεται</small></span></button></div>' +
+            '<div class="tu-pane' + (infoTab === 'about' ? ' on' : '') + '" data-tu-ipane="about">' + aboutHtml() + '</div>');
 
-        const basis = els.info.querySelector('[data-tu-basis]');
-        if (legal && legal.basis) {
-            setHtml(basis, '<b>Νομική βάση</b>' + legal.basis.map(function (b) { return '· ' + esc(b); }).join('<br>') +
-                (legal.seso ? '<details><summary>ΣΕΣΟ — τι ισχύει</summary><p>' + esc(legal.seso.inForce || '') + '<br>' + esc(legal.seso.note || '') + '</p></details>' : ''));
-        } else {
-            setHtml(basis, '<b>Νομική βάση</b>Ν.5209/2025 (ΚΟΚ) όπως ισχύει. ΣΕΣΟ κατά ΚΥΑ 21504/2601/2007 (μεταβατικά, 114§3).');
-        }
+        const basisTxt = (legal && legal.basis)
+            ? legal.basis.map(function (b) { return '· ' + esc(b); }).join('<br>') +
+              (legal.seso ? '<details><summary>ΣΕΣΟ — τι ισχύει</summary><p>' + esc(legal.seso.inForce || '') + '<br>' + esc(legal.seso.note || '') + '</p></details>' : '')
+            : 'Ν.5209/2025 (ΚΟΚ) όπως ισχύει.<br>ΣΕΣΟ κατά ΚΥΑ 21504/2601/2007 (μεταβατικά, 114§3).';
+        const b1 = els.info.querySelector('[data-tu-basis]');
+        if (b1) setHtml(b1, '<b>Νομική βάση</b>' + basisTxt);
+        const b2 = els.info.querySelector('[data-tu-basis2]');
+        if (b2) setHtml(b2, basisTxt);
         syncSettings();
     }
 
@@ -893,14 +853,12 @@
         const ft = pane.querySelector('[data-tu-fast]');
         if (ft) { ft.classList.toggle('on', !!v.fast); ft.setAttribute('aria-pressed', v.fast ? 'true' : 'false'); }
     }
-
     function onInfoInput(e) {
         const rg = e.target.closest ? e.target.closest('[data-tu-range]') : null;
         if (!rg) return;
         if (typeof window.klSetScale === 'function') window.klSetScale(parseInt(rg.value, 10));
         syncSettings();
     }
-
     function onInfo(e) {
         const t = e.target;
         const tab = t.closest ? t.closest('[data-tu-itab]') : null;
@@ -914,8 +872,7 @@
         if (th) { if (typeof window.klSetTheme === 'function') window.klSetTheme(th.getAttribute('data-tu-theme')); syncSettings(); return; }
         const sz = t.closest ? t.closest('[data-tu-size]') : null;
         if (sz) {
-            const v = view();
-            const step = sz.getAttribute('data-tu-size') === '+' ? 0.1 : -0.1;
+            const v = view(), step = sz.getAttribute('data-tu-size') === '+' ? 0.1 : -0.1;
             if (typeof window.klSetScale === 'function') window.klSetScale(Math.round((v.scale + step) * 100));
             syncSettings(); return;
         }
@@ -934,6 +891,19 @@
         const d = t.closest ? t.closest('[data-tu-do]') : null;
         if (!d) return;
         const k = d.getAttribute('data-tu-do');
+        if (k === 'install') {
+            if (typeof window.klInstall === 'function') window.klInstall();
+            setTimeout(function () { if (openSheet === 'info' && infoTab === 'about') paintInfo(); }, 700);
+            return;
+        }
+        if (k === 'share') {
+            const url = location.origin + location.pathname;
+            try {
+                navigator.clipboard.writeText(url).then(function () { toast('Ο σύνδεσμος αντιγράφηκε.'); })
+                    .catch(function () { window.prompt('Αντιγραφή συνδέσμου:', url); });
+            } catch (err) { window.prompt('Αντιγραφή συνδέσμου:', url); }
+            return;
+        }
         if (k === 'print') { close(); setTimeout(function () { window.print(); }, 200); return; }
         if (k === 'privacy') { close(); window.open('./privacy.html', '_blank', 'noopener'); return; }
         close();
@@ -997,7 +967,6 @@
             '<p class="tu-note">Το άθροισμα ανά δικαιούχο εφαρμόζει τον κανόνα 107§9: το βαρύτερο πρόστιμο προσαυξημένο κατά το ήμισυ των λοιπών. Τα μέτρα αθροίζονται κατά 106§10. Τα πρόστιμα υπέρ ΟΤΑ και υπέρ Δημοσίου δεν συμψηφίζονται.</p>';
         setHtml(body, html);
     }
-
     function onSum(e) {
         const t = e.target;
         const rm = t.closest ? t.closest('[data-tu-rm]') : null;
@@ -1008,8 +977,7 @@
                 if (typeof window.updateSelectionUI === 'function') window.updateSelectionUI();
                 if (typeof window.render === 'function') window.render();
             } catch (err) {}
-            paintSum(); paintNavState();
-            return;
+            paintSum(); paintNavState(); return;
         }
         const a = t.closest ? t.closest('[data-tu-sum]') : null;
         if (!a) return;
@@ -1020,8 +988,7 @@
                 if (typeof window.updateSelectionUI === 'function') window.updateSelectionUI();
                 if (typeof window.render === 'function') window.render();
             } catch (err) {}
-            paintSum(); paintNavState(); toast('Η σύνοψη καθαρίστηκε.');
-            return;
+            paintSum(); paintNavState(); toast('Η σύνοψη καθαρίστηκε.'); return;
         }
         if (k === 'pdf') {
             close();
@@ -1030,7 +997,6 @@
         }
         if (k === 'copy') copyForForm();
     }
-
     function copyForForm() {
         const sel = selection();
         if (!sel.length) { toast('Δεν υπάρχουν επιλεγμένες παραβάσεις.'); return; }
@@ -1085,7 +1051,6 @@
             })
             .catch(function () {});
     }
-
     function init() {
         build();
         prefetchLegal();
@@ -1110,5 +1075,6 @@
     window.klSummary = function () { build(); paintSum(); show('sum'); setActiveTab('sum'); };
     window.klInfo = function () { build(); infoTab = 'law'; paintInfo(); show('info'); };
     window.klSettings = function () { build(); infoTab = 'set'; paintInfo(); show('info'); };
+    window.klAbout = function () { build(); infoTab = 'about'; paintInfo(); show('info'); };
     window.klSearch = function () { build(); setActiveTab('search'); openSearch(); };
 })();
