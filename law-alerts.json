@@ -2,10 +2,10 @@
   "schema": 1,
   "alerts": [],
   "lastError": "Azure list unavailable (HTTP Error 404: The specified resource does not exist.); fallback probe",
-  "lastCheck": "2026-12-15T00:32:51Z",
+  "lastCheck": "2026-12-21T14:14:57Z",
   "checkedThrough": {
     "year": 2026,
-    "issue": 212
+    "issue": 217
   },
-  "lastSuccess": "2026-12-15T00:32:51Z"
+  "lastSuccess": "2026-12-21T14:14:57Z"
 }
