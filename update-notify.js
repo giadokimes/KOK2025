@@ -27,6 +27,14 @@
             return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c];
         });
     }
+    function cmpVer(a, b) {
+        var A = String(a || '0').split('.'), B = String(b || '0').split('.');
+        for (var i = 0; i < Math.max(A.length, B.length); i++) {
+            var x = parseInt(A[i] || '0', 10) || 0, y = parseInt(B[i] || '0', 10) || 0;
+            if (x !== y) return x > y ? 1 : -1;
+        }
+        return 0;
+    }
     function snoozed() {
         var t = parseInt(safe(function () { return localStorage.getItem(SNOOZE_KEY); }, '0'), 10) || 0;
         return Date.now() < t;
@@ -229,11 +237,11 @@ width:34px;height:34px;font-size:17px;line-height:1;cursor:pointer}
                 if (!j || !j.version) return;
                 remote = j;
                 var retry = safe(function () { return sessionStorage.getItem(RETRY_KEY); }, null);
-                if (retry && retry === j.version && j.version !== APP_BUILD) {
+                if (retry && retry === j.version && cmpVer(j.version, APP_BUILD) > 0) {
                     manual = true;
                     safe(function () { sessionStorage.removeItem(RETRY_KEY); });
                 }
-                if (j.version !== APP_BUILD) {
+                if (cmpVer(j.version, APP_BUILD) > 0) {
                     if (manual || !snoozed()) showCard(); else showPill();
                 }
             }).catch(function () {});
