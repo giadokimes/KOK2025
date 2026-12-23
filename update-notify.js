@@ -11,7 +11,7 @@
     if (window.__kokUpdateNotify) return;
     window.__kokUpdateNotify = true;
 
-    var APP_BUILD = '2026.12.5370';
+    var APP_BUILD = '2026.12.5371';
     var VERSION_URL = 'data-version.json';
     var SNOOZE_KEY = 'kok.upd.snooze';
     var RETRY_KEY = 'kok.upd.retry';
