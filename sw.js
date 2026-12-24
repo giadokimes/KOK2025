@@ -5,7 +5,7 @@
 // Οι κλήσεις σε geocoding/OpenCar δεν περνούν από την cache.
 // ============================================================
 
-const CACHE_VERSION = 'kok-v89';
+const CACHE_VERSION = 'kok-v90';
 const RUNTIME_CACHE = CACHE_VERSION + '-rt';
 const MAX_RUNTIME_ENTRIES = 80;
 
@@ -64,7 +64,7 @@ const CORE_URLS = [
 async function precacheSigns(cache) {
   try {
     let res = await cache.match('./signs-data.json');
-    if (!res) res = await fetch('./signs-data.json', { cache: 'no-cache' });
+    if (!res) res = await fetch('./signs-data.json', { cache: 'reload' });
     if (!res || !res.ok) return;
     const map = await res.json();
     const urls = Object.values(map || {}).filter(function (u) {
@@ -82,7 +82,7 @@ self.addEventListener('install', function (event) {
   event.waitUntil((async function () {
     const cache = await caches.open(CACHE_VERSION);
     await Promise.allSettled(CORE_URLS.map(function (url) {
-      return cache.add(url).catch(function (err) {
+      return cache.add(new Request(url, { cache: 'reload' })).catch(function (err) {
         console.warn('Cache miss:', url, err);
       });
     }));
@@ -148,7 +148,7 @@ self.addEventListener('fetch', function (event) {
   if (isDynamic) {
     event.respondWith((async function () {
       try {
-        const response = await fetch(event.request);
+        const response = await fetch(event.request, { cache: 'reload' });
         if (response && response.status === 200) {
           const clone = response.clone();
           try {
@@ -158,7 +158,7 @@ self.addEventListener('fetch', function (event) {
         }
         return response;
       } catch (err) {
-        const hit = await caches.match(event.request);
+        const hit = await caches.match(event.request, { ignoreSearch: true });
         if (hit) return hit;
         if (event.request.mode === 'navigate') {
           const shell = await caches.match('./index.html');

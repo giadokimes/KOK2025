@@ -18,7 +18,7 @@
 
     var VERSION_URL = 'data-version.json';
     var POLL_MS = 900000;
-    var MAX_TRIES = 2;
+    var MAX_TRIES = 1;
     var K_TRIES = 'kok.upd.tries';
     var K_DISMISS = 'kok.upd.dismissed';
     var CORE = ['./', './index.html', './data.js', './data-version.json',
@@ -47,14 +47,14 @@
         return (typeof DATA_VERSION !== 'undefined' && DATA_VERSION) ? String(DATA_VERSION) : null;
     }
     function tries(v) {
-        var raw = ss(function () { return sessionStorage.getItem(K_TRIES); }, '') || '';
+        var raw = ss(function () { return localStorage.getItem(K_TRIES); }, '') || '';
         var p = raw.split('|');
         return p[0] === v ? (parseInt(p[1], 10) || 0) : 0;
     }
-    function bumpTries(v) { ss(function () { sessionStorage.setItem(K_TRIES, v + '|' + (tries(v) + 1)); }); }
-    function clearTries() { ss(function () { sessionStorage.removeItem(K_TRIES); }); }
+    function bumpTries(v) { ss(function () { localStorage.setItem(K_TRIES, v + '|' + (tries(v) + 1)); }); }
+    function clearTries() { ss(function () { localStorage.removeItem(K_TRIES); }); }
     function dismissed(v) {
-        return (ss(function () { return sessionStorage.getItem(K_DISMISS); }, '') || '') === v;
+        return (ss(function () { return localStorage.getItem(K_DISMISS); }, '') || '') === v;
     }
 
     var CSS = [
@@ -137,7 +137,7 @@
         wrap.querySelector('.kupd-go').addEventListener('click', hardRefresh);
         wrap.querySelector('.kupd-what').addEventListener('click', openSheet);
         wrap.querySelector('.kupd-later').addEventListener('click', function () {
-            ss(function () { sessionStorage.setItem(K_DISMISS, remote.version); });
+            ss(function () { localStorage.setItem(K_DISMISS, remote.version); });
             hideCard(); showPill();
         });
     }
@@ -158,7 +158,7 @@
         pill.setAttribute('aria-label', 'Διαθέσιμη ενημέρωση νομοθεσίας');
         pill.innerHTML = '<span class="kupd-dot"></span>Νέα έκδοση';
         pill.addEventListener('click', function () {
-            ss(function () { sessionStorage.removeItem(K_DISMISS); });
+            ss(function () { localStorage.removeItem(K_DISMISS); });
             hidePill(); showCard();
         });
         document.body.appendChild(pill);
@@ -223,10 +223,8 @@
         var btn = card && card.querySelector('.kupd-go');
         if (btn) { btn.disabled = true; btn.textContent = 'Φόρτωση νέας βάσης…'; }
         bumpTries(remote.version);
-        var stamp = Date.now();
         var reval = Promise.all(CORE.map(function (u) {
-            return fetch(u + (u.indexOf('?') < 0 ? '?' : '&') + 'r=' + stamp,
-                { cache: 'reload', credentials: 'same-origin' })
+            return fetch(u, { cache: 'reload', credentials: 'same-origin' })
                 .then(function () { return true; }, function () { return false; });
         }));
         var purge = (window.caches && caches.keys)
@@ -242,8 +240,7 @@
                 return reg.unregister();
             }).catch(function () {});
         }).then(function () {
-            location.replace(location.pathname + '?v=' + encodeURIComponent(remote.version) +
-                '&r=' + stamp + location.hash);
+            location.replace(location.pathname);
         }).catch(function () { location.reload(); });
     }
 
@@ -258,7 +255,7 @@
                 if (!inst) return;
                 if (cmpVer(j.version, inst) <= 0) {
                     clearTries();
-                    ss(function () { sessionStorage.removeItem(K_DISMISS); });
+                    ss(function () { localStorage.removeItem(K_DISMISS); });
                     shownFor = null;
                     hideCard(); hidePill();
                     return;
