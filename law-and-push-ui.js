@@ -70,8 +70,6 @@
     // ------------------------------------------------------------
     function statusFromMeta(meta) {
         if (!meta) return { cls: 'err', txt: 'Νομοθεσία: δεν φορτώθηκε' };
-        const hasBlockingPending = (meta.pending || []).some(function (p) { return p.affectsData; });
-        if (hasBlockingPending) return { cls: 'warn', txt: 'Νομοθεσία: υπό επαλήθευση' };
         return { cls: 'ok', txt: 'Νομοθεσία: έως ' + (meta.incorporatedThrough || '—') };
     }
 
@@ -94,7 +92,7 @@
         pill.type = 'button';
         pill.className = 'lp-pill';
         pill.id = 'lpPill';
-        pill.setAttribute('aria-label', 'Νομοθετική ενημερότητα — πάτα για πηγές και εκκρεμότητες');
+        pill.setAttribute('aria-label', 'Νομοθετική ενημερότητα — πάτα για πηγές');
 
         wrap.appendChild(label);
         wrap.appendChild(pill);
@@ -157,16 +155,6 @@
                     '</div>';
             });
 
-            const pending = Array.isArray(_lawMeta.pending) ? _lawMeta.pending : [];
-            if (pending.length) {
-                pendingHtml = '<div class="lp-block"><h4>Εκκρεμότητες επαλήθευσης</h4>';
-                pending.forEach(function (p) {
-                    pendingHtml += '<p>• ' + escapeText(p.item || '') +
-                        (p.reason ? ' — ' + escapeText(p.reason) : '') + '</p>';
-                });
-                pendingHtml += '</div>';
-            }
-
             const src = _lawMeta.sources || {};
             const groups = [
                 { key: 'official', title: 'Επίσημες πηγές' },
@@ -186,7 +174,7 @@
                 sourcesHtml += '</div>';
             });
         } else {
-            pendingHtml = '<div class="lp-block"><p>Δεν φορτώθηκε το αρχείο `law-meta.json`. Βεβαιώσου ότι υπάρχει στη ρίζα του repository.</p></div>';
+            pendingHtml = '<div class="lp-block"><p>Η νομοθετική ενημερότητα δεν είναι διαθέσιμη αυτή τη στιγμή.</p></div>';
         }
 
         ov.innerHTML =

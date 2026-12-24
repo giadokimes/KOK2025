@@ -78,7 +78,7 @@
             key: 'speed50', label: 'Υπέρβαση ≥50 χλμ/ω · και >200 χλμ/ω', base: 66, article: '24§9γ, 24§9δ',
             variants: [
                 { label: 'Τρέχουσα: υπέρβαση ≥50 χλμ/ω', track: 'a', exception: null, targets: { 2: 141, 3: 142, 4: 142 } },
-                { label: 'Τρέχουσα: >200 χλμ/ω (εξαίρεση αδ)', track: 'a', exception: 'racing', targets: { 2: 243, 3: 242, 4: 242 } }
+                { label: 'Τρέχουσα: >200 χλμ/ω', track: 'a', exception: 'racing', targets: { 2: 243, 3: 242, 4: 242 } }
             ]
         },
         {
@@ -96,7 +96,7 @@
             ]
         },
         {
-            key: 'alc_high', label: 'Τοξικές ουσίες (46§8) — ομάδα β', base: 113, article: '46§8',
+            key: 'alc_high', label: 'Τοξικές ουσίες', base: 113, article: '46§8',
             variants: [{ label: 'Ειδική εξαίρεση — 7 έτη / 10 έτη', track: 'b', exception: 'alcohol', targets: { 2: 146, 3: 240, 4: 240 } }]
         },
         {
@@ -108,8 +108,8 @@
             variants: [{ label: 'Βασική', track: 'b', exception: null, targets: { 2: 160, 3: 161, 4: 161 } }]
         },
         {
-            key: 'rail', label: 'Προτεραιότητα / σιδηροδρομική διάβαση (ομάδα βδ)', base: 57, article: '30§5ε, 31§1β,γ,δ, 38§2δ',
-            variants: [{ label: 'Ομάδα βδ — με ή χωρίς ατύχημα', track: 'b', exception: null, targets: { 2: 152 } }]
+            key: 'rail', label: 'Προτεραιότητα / σιδηροδρομική διάβαση', base: 57, article: '30§5ε, 31§1β,γ,δ, 38§2δ',
+            variants: [{ label: 'Με ή χωρίς ατύχημα', track: 'b', exception: null, targets: { 2: 152 } }]
         },
                 {
             key: 'belt', label: 'Μη χρήση ζώνης / κράνους', base: 104, article: '16§5, 16§6',
@@ -120,7 +120,7 @@
             variants: [{ label: 'Βασική', track: 'a', exception: null, targets: { 2: 164, 3: 165, 4: 165 } }]
         },
         {
-            key: 'amea', label: 'Στάθμευση σε χώρο / ράμπα ΑμεΑ', base: 3, article: '38§2ιστ,ιζ,ιη, 7§3 — το 110§3αι γράφει «παρ. 4», παρόραμα',
+            key: 'amea', label: 'Στάθμευση σε χώρο / ράμπα ΑμεΑ', base: 3, article: '38§2ιστ,ιζ,ιη, 7§3',
             variants: [{ label: 'Βασική', track: 'a', exception: null, targets: { 2: 166, 3: 167, 4: 167 } }]
         }
     ];

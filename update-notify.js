@@ -11,7 +11,7 @@
     if (window.__kokUpdateNotify) return;
     window.__kokUpdateNotify = true;
 
-    var APP_BUILD = '2026.12.5380';
+    var APP_BUILD = '2026.12.5381';
     var VERSION_URL = 'data-version.json';
     var SNOOZE_KEY = 'kok.upd.snooze';
     var RETRY_KEY = 'kok.upd.retry';
@@ -173,9 +173,6 @@ width:34px;height:34px;font-size:17px;line-height:1;cursor:pointer}
         var list = (j.changelog || []).map(function (t) {
             return '<div class="kupd-li"><span class="kupd-bull"></span><span>' + esc(t) + '</span></div>';
         }).join('');
-        var pend = (j.pending || []).map(function (t) {
-            return '<div class="kupd-li"><span class="kupd-bull warn"></span><span>' + esc(t) + '</span></div>';
-        }).join('');
         var scrim = document.createElement('div');
         scrim.className = 'kupd-scrim';
         var sh = document.createElement('div');
@@ -185,8 +182,7 @@ width:34px;height:34px;font-size:17px;line-height:1;cursor:pointer}
             '<div class="kupd-sh"><h2 class="kupd-st">Τι άλλαξε' + (j.version ? ' &middot; ' + esc(j.version) : '') + '</h2>' +
             '<button class="kupd-x" type="button" aria-label="Κλείσιμο">&times;</button></div>' +
             '<div class="kupd-sb">' + (list || '<div class="kupd-li"><span>Δεν υπάρχει καταγραφή αλλαγών.</span></div>') +
-            (pend ? '<div class="kupd-sec">ΣΕ ΕΠΟΜΕΝΗ ΕΚΔΟΣΗ — ΔΕΝ ΕΧΕΙ ΕΝΣΩΜΑΤΩΘΕΙ</div>' + pend : '') +
-            '<div class="kupd-src">Πηγή: data-version.json' + (j.updated ? ' &middot; ' + esc(j.updated) : '') + '</div></div>';
+            '<div class="kupd-src">' + (j.updated ? 'Ενημέρωση: ' + esc(j.updated) : '') + '</div></div>';
         document.body.appendChild(scrim); document.body.appendChild(sh);
         sheet = { scrim: scrim, sh: sh };
         document.documentElement.style.overflow = 'hidden';
