@@ -61,7 +61,23 @@
 // διαγραμμίσεις (24§1)· 87§1/93§2/97§1 χωρίς πρόστιμο οδηγού.
 // ΣΕΣΟ: βαθμοί ποινής ΠΑΡΑΜΕΝΟΥΝ ΩΣ ΕΧΟΥΝ.
 
-7§11α-β, 33§2α',
+    const MAP = [
+        {
+            key: 'red', label: 'Ερυθρός σηματοδότης', base: 51, article: '9§3',
+            variants: [
+                { label: 'Χωρίς ατύχημα', track: 'a', exception: null, targets: { 2: 119, 3: 120, 4: 120 } },
+                { label: 'Με ατύχημα', track: 'b', exception: null, targets: { 2: 121 } }
+            ]
+        },
+        {
+            key: 'stop', label: 'STOP (Ρ-2) — χωριστή ομάδα', base: 42, article: '7§11α, 7§11β',
+            variants: [
+                { label: 'Χωρίς ατύχημα', track: 'a', exception: null, targets: { 2: 122, 3: 123, 4: 123 } },
+                { label: 'Με ατύχημα', track: 'b', exception: null, targets: { 2: 124 } }
+            ]
+        },
+        {
+            key: 'r29', label: 'Ρ-29 / επιτόπια στροφή — ίδια παράβαση', base: 44, article: '7§3, 7§11α-β, 33§2α',
             variants: [
                 { label: 'Χωρίς ατύχημα', track: 'a', exception: null, targets: { 2: 122, 3: 123, 4: 123 } },
                 { label: 'Με ατύχημα', track: 'b', exception: null, targets: { 2: 124 } }
