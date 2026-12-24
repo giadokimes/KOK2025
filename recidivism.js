@@ -31,6 +31,13 @@
 // ε) 110§1: παράνομη στάθμευση που συνεχίζεται πέραν 3 ωρών = νέα παράβαση
 //    και υποτροπή, χωρίς όμως κλιμάκωση στο 110§3 για απλή Ε1-Β στάθμευση.
 
+// ν.5370/2026 ά.34 → 110§3α αα: οι περ. α), β) και γ) του 46§7 λογίζονται
+// ΩΣ Η ΙΔΙΑ παράβαση (προστέθηκε η περ. γ). Η ομάδα alc_low καλύπτει πλέον
+// όλες τις βαθμίδες. Η εξαίρεση 2.000€/7έτη και 4.000€/10έτη κρίνεται από
+// την ΤΡΕΧΟΥΣΑ μέτρηση («όταν ο υπότροπος καταλαμβάνεται»).
+// Η alc_high παραμένει ως έχει και αφορά τοξικές ουσίες (46§8).
+// ΕΚΚΡΕΜΕΙ: δεν υπάρχει κάρτα βάσης για 46§8 (ουσίες) στο data.js.
+
     const MAP = [
         {
             key: 'red', label: 'Ερυθρός σηματοδότης', base: 51, article: '9§3',
@@ -66,8 +73,11 @@
             variants: [{ label: 'Ειδική εξαίρεση', track: 'a', exception: 'racing', targets: { 2: 243, 3: 242, 4: 242 } }]
         },
         {
-            key: 'alc_low', label: 'Αλκοόλ 0,50 – 1,10 g/l', base: 111, article: '46§7α,β',
-            variants: [{ label: 'Βασική', track: 'a', exception: null, targets: { 2: 144, 3: 145, 4: 145 } }]
+            key: 'alc_low', label: 'Αλκοόλ — όλες οι βαθμίδες (ίδια παράβαση)', base: 111, article: '46§7α,β,γ',
+            variants: [
+                { label: 'Τρέχουσα μέτρηση έως 1,10 g/l', track: 'a', exception: null, targets: { 2: 144, 3: 145, 4: 145 } },
+                { label: 'Τρέχουσα μέτρηση άνω 1,10 g/l', track: 'a', exception: 'alcohol', targets: { 2: 146, 3: 240, 4: 240 } }
+            ]
         },
         {
             key: 'alc_high', label: 'Αλκοόλ άνω 1,10 g/l ή τοξικές ουσίες', base: 113, article: '46§7γ, 46§8',
@@ -126,6 +136,11 @@
                     ? { fine: 8000, days: 1460, dur: '4 έτη', article: art + 'α (εξαίρεση περ. αδ)', severe: true }
                     : { fine: 4000, days: 730, dur: '2 έτη', article: art + 'α (εξαίρεση περ. αδ)', severe: true };
             }
+            if (v.exception === 'alcohol') {
+                return third
+                    ? { fine: 4000, days: 3650, dur: '10 έτη', article: art + 'α (εξαίρεση υποπερ. αα)', severe: true }
+                    : { fine: 2000, days: 2555, dur: '7 έτη', article: art + 'α (εξαίρεση υποπερ. αα)', severe: true };
+            }
             return third
                 ? { fine: 2000, days: 365, dur: '1 έτος', article: art + 'α', severe: false }
                 : { fine: 1000, days: 180, dur: '180 ημέρες', article: art + 'α', severe: false };
@@ -133,8 +148,8 @@
 
         if (v.exception === 'alcohol') {
             return third
-                ? { fine: 4000, days: 3650, dur: '10 έτη', article: art + 'β (εξαίρεση αλκοόλ/ουσιών)', severe: true }
-                : { fine: 2000, days: 2555, dur: '7 έτη', article: art + 'β (εξαίρεση αλκοόλ/ουσιών)', severe: true };
+                ? { fine: 4000, days: 3650, dur: '10 έτη', article: art + 'β (εξαίρεση ουσιών)', severe: true }
+                : { fine: 2000, days: 2555, dur: '7 έτη', article: art + 'β (εξαίρεση ουσιών)', severe: true };
         }
         if (v.exception === 'abandon') {
             return third
